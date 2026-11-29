@@ -98,7 +98,7 @@ Everything is run from MATLAB with the repository folder `00. Main` as the curre
 | 4 | **Compare** with the others on the same scenario | `test_controller({'controller1_William.mat','controller1_<Name>.mat'})` | 3 s per file | one line per controller; same seed means comparable *J* |
 | 5 | **Stress test** | `robust_test('controller1_<Name>.mat')` (`quick=true` for 3 profiles) | 2-4 min | **0 stalls** in the table (stall = speed below 50 rad/s) and a low mean *J* |
 | 6 | **Look at it live** | set `ctrlFile` in `M3 Controller/_Testing/run_live.m`, press Run | as long as you like | speed follows the reference slider; after a load step the speed recovers without stalling; throttle trace is not too noisy |
-| 7 | **Frequency analysis** (required by the TA) | no script yet, see [Open items](#8-open-items) | | |
+| 7 | **Frequency analysis** (study tool, recommended by the TA; not handed in) | `freq_analysis({'controller1_William.mat','controller1_<Name>.mat'})` or edit and run `_Testing/run_freq.m` | seconds | every operating point stable with μ ≥ 0.5; compare crossover, delay margin and the noise-to-throttle gain (see below) |
 | 8 | **Submit** | copy the two chosen files to `controller1.mat` and `controller2.mat` | | test them in the bench session (Mon 2026-11-30, 14:00, up to 5 controllers) |
 
 Notes:
@@ -133,6 +133,25 @@ a **reference-speed slider** (the controller sets throttle and ignition by itsel
 (speed, reference, speed error, throttle, ignition, manifold pressure, engine torque, load torque, air mass flows, load power). It also uses the recorded measurement noise. Close the window to stop.
 
 **Your own controller:** see [How to test your controller](#how-to-test-your-controller-start-here) above.
+
+### Frequency analysis (`_Testing/freq_analysis.m`, `run_freq.m`, `linplant.m`)
+
+Analyses the **discrete matrices of the controller file** against the engine linearized at 70/100/140/200 rad/s with load off and on. `linplant.m` computes the equilibrium (the loaded one when the load is on) and the linear model analytically; compared with `LinModels_bench.mat` it differs by < 0.1 % at 100-200 rad/s and about 1 % at 70 rad/s (where the `linmod` runs had not settled).
+
+| Figure (`plots=`) | Question it answers |
+|---|---|
+| `controller` | Bode of C: which actuator acts in which frequency range; how strongly does it rely on the ignition? |
+| `loop` | Bode of L = P·C: crossover (manual hint ≤ 4 rad/s) and phase |
+| `nyquist` | Distance to −1, circle μ = 0.5. At 70 rad/s with load the plant has **two unstable poles** (`P_unst` column), so stability needs two counter-clockwise encirclements |
+| `sens` | S (load → speed), T (reference and noise → speed) |
+| `noise` | Spectrum of the recorded bench noise next to C·S: why the throttle jitters |
+| `compare` | All controllers at one operating point |
+
+Checked against the nonlinear model (2026-11-29, five controllers of `TestBench_3011`): sine responses at 0.3-15 rad/s agree within 0.1 dB and 1.3°, delay margins within 1 %. This verifies the analysis against the model, not the model against the engine.
+
+What the numbers do and do not tell (checked on 363 LQGI designs simulated on the nonlinear plant, 2026-11-29):
+- The noise-weighted gain from speed noise to throttle **predicts the throttle part of J** (rank correlation 0.79). The recorded noise peaks at 20-50 rad/s: keep |C_th·S| low there. The column `J_act lin` of `freq_analysis` is the noise-only part of J (it ignores reference steps, load steps and limits, so it is lower than the simulated value).
+- A large μ or delay margin does **not** protect against a stall: stalls come from actuator limits and integrator wind-up (the ECU has no anti-windup, class 9 slide 12), which a linear analysis cannot see. Always also run the time-domain tests.
 
 `test_controller` writes no files and does not clear your workspace. Convention it assumes (inferred from manual Fig. 2.15): controller input = `(ω_ref − ω_e)/ISCS_Ty`, plant input = `ISCS_Tu·(1 + controller output)`.
 
