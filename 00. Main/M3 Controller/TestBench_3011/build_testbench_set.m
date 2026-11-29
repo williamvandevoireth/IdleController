@@ -1,10 +1,11 @@
 %% build_testbench_set.m  -  the five controllers for the test bench session of 2026-11-30
-% Rebuilds controller1.mat ... controller5.mat in this folder. Run main first is not needed.
-% controller1-3: LQGI of the manual (p. 33-36), design model = equilibrium linearization (linplant.m) plus the linearized
-%                constant-power load of P watt in the speed equation. Parameters from a search on the nonlinear model
-%                (cost J on random profiles with recorded noise, stall limits on perturbed plants), checked on other profiles.
-% controller4:   copy of Jeremie/controller1_Jeremie.mat
-% controller5:   copy of William/controller2_William.mat
+% Rebuilds controller1-4.mat and controller6.mat in this folder (controller5.mat is Leon's file and is not rebuilt).
+% controller1, 2, 6: LQGI of the manual (p. 33-36), design model = equilibrium linearization (linplant.m) plus the linearized
+%                    constant-power load of P watt in the speed equation. Parameters from a search on the nonlinear model
+%                    (cost J on random profiles with recorded noise, stall limits on perturbed plants), checked on other profiles.
+% controller3: copy of Jeremie/controller1_Jeremie.mat
+% controller4: copy of William/controller2_William.mat
+% controller6 is the spare.
 here = fileparts(mfilename('fullpath'));   m3 = fileparts(here);   main0 = fileparts(m3);
 addpath(here, fullfile(m3,'_Testing'), m3, fullfile(m3,'_Models'), fullfile(main0,'M1 Model'), fullfile(main0,'M1 Model','models'), fullfile(main0,'M2 Identification'));
 
@@ -16,14 +17,15 @@ zC   = 0.75*zJer + 0.25*zA;   zC(2) = round(4*zC(2))/4;                         
 Z = {zA, zB, zC};
 
 env = designEnv();
+numbers = [1 2 6];
 for i = 1:3
     z = Z{i};
     c = lqgi_design(env, struct('w',z(1), 'du',z(2), 'P',z(3), 'r1',10^z(4), 'r2',10^z(5), 'qw',10^z(6), 'qobs',10^z(7)));
-    save(fullfile(here, sprintf('controller%d.mat', i)), '-struct', 'c');
+    save(fullfile(here, sprintf('controller%d.mat', numbers(i))), '-struct', 'c');
 end
-copyfile(fullfile(m3,'Jeremie','controller1_Jeremie.mat'), fullfile(here,'controller4.mat'));
-copyfile(fullfile(m3,'William','controller2_William.mat'), fullfile(here,'controller5.mat'));
-fprintf('controller1.mat ... controller5.mat written to %s\n', here);
+copyfile(fullfile(m3,'Jeremie','controller1_Jeremie.mat'), fullfile(here,'controller3.mat'));
+copyfile(fullfile(m3,'William','controller2_William.mat'), fullfile(here,'controller4.mat'));
+fprintf('controller1-4 and controller6 written to %s\n', here);
 
 function env = designEnv()
 S = load('LinModels_bench.mat');   Lm = load('LinModel_bench.mat');
