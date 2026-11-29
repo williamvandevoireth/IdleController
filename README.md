@@ -9,12 +9,14 @@
 | **Tools** | MATLAB / Simulink R2026b (Control System Toolbox for `lqr`, `c2d`, `margin`) |
 | **Team** | 3 to 5 people; the exercise gives up to 0.25 grade points, the grade itself is a 30 min oral exam that also covers the exercise |
 | **Manual** | `2026_ExerciseInstructionsManual.pdf` (not in this repo). Page numbers below are the printed ones |
-| **State** | **2026-11-23** — see [Status](#1-status) |
+| **State** | **2026-11-29** — see [Status](#1-status) |
 
 > [!IMPORTANT]
-> M1 and M2 are done (model error still large). M3: linearization done; two LQGI controllers by William (`M3 Controller/William/`) pass closed-loop tests on the nonlinear plant
-> for references of **90-200 rad/s** with load steps and recorded noise. Since 2026-11-16 two more team members contributed: Jeremie added a third LQGI controller (`Jeremie/`, designed at 90 rad/s, ignition-heavy, with its own robustness test `robust_test.m`), and Leon is building a live test of the observer estimation error (`Observer_Test/`). **A load step at references below about 85 rad/s still stalls the model**;
-> at 70 rad/s no feedback controller can prevent it (see [Results](#7-results-so-far)). Nothing has been tested on the real engine yet.
+> **Next: test bench session, Mon 2026-11-30, 14:00.** Controller files, run order, questions for the TA and a notes table are in
+> [`00. Main/M3 Controller/TestBench_3011/SESSION_PLAN.md`](00.%20Main/M3%20Controller/TestBench_3011/SESSION_PLAN.md) (read it before the session).
+> **All controller results are simulation only; no controller has run on the real engine yet.** Two limits found in simulation:
+> a load step at a reference below about **82 rad/s** (up to about 90, depending on the controller; at 1.2 kW) stalls every controller tested for it, and some controllers stall on a
+> **large, sudden drop of the reference** towards 70 rad/s, even without load. The ECU's lower limit of the ignition retardation is unknown.
 
 ## Contents
 1. [Status](#1-status) · 2. [Repository layout](#2-repository-layout) · 3. [Quick start](#3-quick-start) · 4. [Data](#4-data) · 5. [The plant model](#5-the-plant-model) · 6. [Procedure per milestone](#6-procedure-per-milestone) · 7. [Results so far](#7-results-so-far) · 8. [Open items](#8-open-items) · 9. [Reference](#9-reference)
@@ -27,20 +29,20 @@
 |:-:|-----------|----------|:------:|-------|
 | 1 | Nonlinear plant model in Simulink | Oct 25 | ✅ done | `M1 Model/models/Engine_Plant.slx` |
 | 2 | Parameter identification and validation | Nov 8 | ⚠️ done, error ≈ 10 rad/s | `M2 Identification/` |
-| 3 | Normalization, linearization, controller working in simulation | Nov 29 | ⚠️ works for 90-200 rad/s, not below | `M3 Controller/`, `M3 Controller/William/` |
-| 4 | Controller on the test bench, competition | Dec 10 ¹ | ⬜ not started | candidates: `William/controller1_William.mat`, `controller2_William.mat` |
+| 3 | Normalization, linearization, controller working in simulation | Nov 29 | ⚠️ works in simulation, with the stall limits above | `M3 Controller/` |
+| 4 | Controller on the test bench, competition | Dec 10 ¹ | ⬜ first session Nov 30 | `M3 Controller/TestBench_3011/` |
 
 ¹ Class 4 said Dec 13, classes 5 and 6 say Dec 10; the class fact sheet lists the competition on Dec 11.
 
 **Test bench** (ML E44, dSpace ECU): model-validation session week of Nov 2 (done, our recordings are `studentId_*`), controller sessions weeks of Nov 30 and Dec 7. Two controllers per team, the lowest cost *J* wins (pizza voucher).
 **Our slot: Mon 2026-11-30, 14:00. Up to 5 controllers can be tested in the session** (so test candidates there and pick the two to submit afterwards). The speed profile is given and **differs in every session**, so do not tune to one profile. The TAs also offered to run a controller file in their simulation beforehand (as suggested in the exercise): worth sending one early for feedback.
-Requirement from the TA (2026-11-23, relayed by a teammate): do a **frequency analysis of every controller**; the controller output should be at least two orders of magnitude (the wording is unclear whether higher or lower, and relative to what: **clarify with the TA**; inferred: it concerns noise amplification at high frequency, which is also what drives the throttle activity in *J*).
+**Frequency analysis:** the TA recommends it (Bode, Nyquist) as a **study tool to find the best controller**; it is not something to hand in, and there is no numeric criterion (clarified 2026-11-29). See [Frequency analysis](#frequency-analysis-_testingfreq_analysism-run_freqm-linplantm).
 
-**Milestone 3 in detail:** linearization at 140 rad/s and a sweep over 70-200 rad/s are done. `M3 Controller/William/` holds the LQGI design script, a closed-loop bench and two controller files.
-Other team members' work (since 2026-11-16):
-- **Jeremie** (`M3 Controller/Jeremie/`): `LQGI_run_Jeremie.m` designs at 90 rad/s with `Δu_ζ,nom = −30 °CA` (ignition does the fast work, throttle stays calm, which targets the 85-90 % of *J* caused by throttle activity), `qobs = 2e-3`, `r₁ = 0.045`, `qw = 52`; it linearizes itself (cached in `LinModels_Jeremie.mat`, 2-4 min) and saves `controller1_Jeremie.mat`. `robust_test.m` (now `M3 Controller/_Testing/robust_test.m`, shared) is a stricter bench than `test_controller`: 10 random profiles, noise ×1.5 with a different offset per profile, throttle actuator lag, noise ×2, 9 parameter variants, overshoot and steady-state error. Uses a private copy of the bench (`M4 Competition/models/Bench_ISCS_Robust.slx`, created on first use).
-- **Leon** (`M3 Controller/Leon/`): `LQR_Controller_Leon.m` (LQR/observer design, moved here from `00. Main/`) and the **observer error graph**, now merged into the shared live test (`_Testing/live_test.m`, see Quick start). Leon's original package is kept in `M3 Controller/_Archive/Observer_Test_Leon_copy/`. The commit log (2026-11-22) says the earlier factor-1000 error in the observer values is fixed; in the merged version the error reads about 0 rad/s at steady state (checked with the template controller, 2026-11-23).
-- No results of Jeremie's or Leon's controllers are in the README yet; compare them with `test_controller({...})` or `robust_test({...})`.
+**Milestone 3 in detail:** linearization at 140 rad/s and a sweep over 70-200 rad/s are done. Work per person:
+- **William** (`M3 Controller/William/`): `LQGI_run_William.m`, two controller files.
+- **Jeremie** (`M3 Controller/Jeremie/`): `LQGI_run_Jeremie.m` designs at 90 rad/s with `Δu_ζ,nom = −30 °CA` (the ignition does the fast work, the throttle stays calm), `qobs = 2e-3`, `r₁ = 0.045`, `qw = 52`; it linearizes itself (cached in `LinModels_Jeremie.mat`) and saves `controller1_Jeremie.mat`. He also wrote the stress test `robust_test.m` (now shared in `_Testing/`).
+- **Leon** (`M3 Controller/Leon/`): LQR/observer design, the observer-error graph in the live test, `LQGI_run_Leon.m`, the optimizer `LGQI_optimize_Leon.m` and the controller `Leon/controller1.mat` (`Leon/controller1_Leon.mat` is numerically identical to William's controller 1).
+- **Test bench set** (`M3 Controller/TestBench_3011/`, 2026-11-29): the candidates for the session, see [Test bench set](#test-bench-set-2026-11-29-m3-controllertestbench_3011). The new designs in it were made with Claude (AI assistant) in William's session.
 
 ---
 
@@ -64,12 +66,15 @@ IdleController/
 │   │   │                                          options scenario="comp"|"step"|"custom", seed, w_ref, noise, plot; a cell array of files gives a comparison table
 │   │   │                      robust_test.m       stress test: 10 profiles, more noise, throttle lag, 9 parameter variants (2-4 min per controller)
 │   │   │                      live_test.m         the live window behind run_live.m
+│   │   │                      run_freq.m          EDIT AND RUN: frequency analysis of one or several controllers
+│   │   │                      freq_analysis.m     Bode, Nyquist, S/T and noise path of controller files · linplant.m (equilibrium + linear model)
+│   │   ├── TestBench_3011/    controller1-7.mat · SESSION_PLAN.md · build_testbench_set.m · lqgi_design.m · freq_figures/
 │   │   ├── William/           personal folder
 │   │   │                      LQGI_run_William.m       design, robustness check, saves the controller file
 │   │   │                      controller1_William.mat · controller2_William.mat    competition-format files
 │   │   ├── Jeremie/           LQGI_run_Jeremie.m (design at 90 rad/s, −30 °CA)
 │   │   │                      controller1_Jeremie.mat · LinModels_Jeremie.mat (cache)
-│   │   ├── Leon/              LQR_Controller_Leon.m · Observer_Test_Leon.slx (model used by the LQR script)
+│   │   ├── Leon/              LQR_Controller_Leon.m · Observer_Test_Leon.slx · LQGI_run_Leon.m · LGQI_optimize_Leon.m · controller1.mat (+ other .mat files)
 │   │   ├── _Archive/          unused old files (see its README.txt): LinNom.m · Linearization_ISC.m · Bench_run_William.m · Bench_William.slx · Controller_William.slx
 │   │   └── _Template/         LQGI_run_Template.m · controller1__Template.mat: copy this folder, rename it to your name, rename the script
 │   ├── M4 Competition/        models of the test bench and, later, the competition files
@@ -99,9 +104,10 @@ Everything is run from MATLAB with the repository folder `00. Main` as the curre
 | 5 | **Stress test** | `robust_test('controller1_<Name>.mat')` (`quick=true` for 3 profiles) | 2-4 min | **0 stalls** in the table (stall = speed below 50 rad/s) and a low mean *J* |
 | 6 | **Look at it live** | set `ctrlFile` in `M3 Controller/_Testing/run_live.m`, press Run | as long as you like | speed follows the reference slider; after a load step the speed recovers without stalling; throttle trace is not too noisy |
 | 7 | **Frequency analysis** (study tool, recommended by the TA; not handed in) | `freq_analysis({'controller1_William.mat','controller1_<Name>.mat'})` or edit and run `_Testing/run_freq.m` | seconds | every operating point stable with μ ≥ 0.5; compare crossover, delay margin and the noise-to-throttle gain (see below) |
-| 8 | **Submit** | copy the two chosen files to `controller1.mat` and `controller2.mat` | | test them in the bench session (Mon 2026-11-30, 14:00, up to 5 controllers) |
+| 8 | **Test bench, then submit** | session files: `TestBench_3011/` (see its `SESSION_PLAN.md`); afterwards copy the two chosen files to `controller1.mat` and `controller2.mat` | | choose the two from the bench results |
 
 Notes:
+- Several folders contain a file called `controller1.mat`. **Give the full path** when you test one.
 - All test scripts are in `M3 Controller/_Testing/`; the scripts add every folder they need to the path themselves, so you only need `main` and the commands above. A bare file name (`'controller1_<Name>.mat'`) is found in any personal folder of `M3 Controller`.
 - Other options of `test_controller`: `seed=2` (other random profile), `scenario="step", w_ref=140` (constant reference with five load steps), `noise=false`, `w_low=100`. Use the **same scenario and seed** whenever you compare numbers.
 - `run_test.m` does the same as step 3-4 with the settings at the top of the file (press Run instead of typing).
@@ -410,6 +416,38 @@ measurement noise = the speed recorded on the bench (`studentId_0002`) minus its
 - **Limits that remain:** a load step at a reference of 80 rad/s stalls both controllers (scan without noise); at 70 rad/s it cannot be survived at all. The ignition lower limit of −30 °CA is an **assumption** (the manual gives none); both controllers were also run with −20 °CA without a stall.
   The ignition-to-torque path is not validated by data (`du_ign = 0` in all recordings), and both controllers rely on it.
 
+### Test bench set (2026-11-29, `M3 Controller/TestBench_3011/`)
+The tables of the two sections above are the state of 2026-11-16 (William's first two controllers). All values here are **simulation**.
+
+| File | Made by | `Δu_ζ,nom` | *J* standard ¹ | *J* `robust_test` | stalls in its 11 stress cases | Main weak spot found |
+|---|---|---:|---:|---:|:--:|---|
+| `controller1` | new design | −27 | 680 | 866 | 0 | throttle lag together with V_m ×1.5 |
+| `controller2` | new design | −27.75 | 762 | 979 | 0 | same; down-step with load (narrow) |
+| `controller3` | Jeremie (copy) | −30 | 459 | 534 | 0 | large down-steps; ignition without effect |
+| `controller4` | William (copy of his controller 2) | −15 | 899 | 1160 | 2 | throttle lag, V_m ×1.5 |
+| `controller5` | Leon (copy of `Leon/controller1.mat`) | −15 | 436 ² | 528 | 4 | μ = 0.40 at 70 rad/s with load (< 0.5) |
+| `controller6` | new design (spare) | −29.25 | 523 | 632 | 0 | large down-steps |
+| `controller7` | variant of `controller4` (`qobs` 1e-5 instead of 1e-6) | −15 | 712 | 885 | 2 | as 4; worse with 1.4 kW load |
+
+¹ mean of `test_controller` seeds 1-5 (ignition limit −30). ² seeds 1-3 re-run, seeds 4-5 from Leon's optimizer log.
+Compare *J* only within one column. **Planned run order: 2 → 1 → 3 → 4 → 5** (`controller7` may replace `controller4`; decision open).
+
+**How controllers 1, 2 and 6 were designed.** Same LQGI as the manual (p. 33-36). The design model is the equilibrium linearization of `linplant.m`
+plus the linearized constant-power load in the speed equation. A computer search over design speed, `Δu_ζ,nom`, design load, `r₁`, `r₂`, `q_w`, `q_obs`
+scored designs on the nonlinear plant (cost *J* and stall limits under perturbed parameters), using a vectorized MATLAB copy of the bench that matched
+Simulink's *J* within 0.1 % on three controllers. The costs were then checked on random profiles not used in the search and in the Simulink bench.
+The stress cases were search targets, so passing them is **not independent evidence**. The search scripts are **not in the repository**;
+`build_testbench_set.m` only rebuilds the files from the chosen parameters (`controller5` and `controller7` are not rebuilt by it).
+
+**What was learned (simulation)**
+- **Large down-steps without load** (200 → 70, ignition limit −40, lowest speed): files 1: 62, 2: 57, 3: **33**, 4: 70, 5: **37**, 6: **38**, 7: 70. With ramps of 100 rad/s per second or slower, files 1-4 and 6 stay at 69 rad/s or higher.
+- **Load steps:** the lowest reference that survives one is 82-90 rad/s at 1.2 kW and 86-94 rad/s at 1.4 kW (files 1-4, 6 and 7; file 5 was not tested for this).
+- **Load power:** the median recorded load is 1.10-1.16 kW (peaks about 1.39 kW). With 1.4 kW several files drop below 50 rad/s on some random profiles (details in `SESSION_PLAN.md`).
+- **Ignition limit:** between `Δu_ζ,nom` and −40 °CA, *J* of files 1-4 and 6 changes by less than 1 %. **Without any lower limit** they request −160 to −396 °CA for short phases, where the model is not valid.
+- **Crossover:** all files cross over above the manual's hint of 4 rad/s (5.6-8.7 rad/s). In a random search of 2500 designs, 15 met crossover ≤ 4 and μ ≥ 0.5; all of them stalled in at least 16 of 18 stress cases in simulation.
+- **Tuning for *J*:** most of *J* is throttle movement; the noise-weighted gain from speed noise to throttle predicts it well. Making only the observer of `controller4` slower (`controller7`) lowers *J* by about 21-24 %, at the price of lower margins against a heavier load and throttle lag.
+- A search that put robustness first found nothing more robust than `controller2`.
+
 ### Preliminary exercise (intake manifold, not in this repo)
 Done: `V_m = 0.00923 m³`, `λ_lω = 1.0379`, eigenvalues of A −2.474 and −4.093 1/s, validation RMSE ≈ 850 Pa. Its scripts (`Main`, `Parameters`, `ParID`, `Modelerror`, `Linearization`, `ParIdDemo/` with `fminsearch`) are the template for M2 and M3.
 
@@ -418,18 +456,16 @@ Done: `V_m = 0.00923 m³`, `λ_lω = 1.0379`, eigenvalues of A −2.474 and −4
 ## 8. Open items
 
 - [x] Shared closed-loop bench with load, recorded noise and cost *J*: `M3 Controller/_Testing/test_controller.m` + `models/Bench_ISCS.slx` (any controller file, several files in one table).
-- [ ] Each team member designs a controller in their own folder and compares it with `test_controller({...})`. Done so far: William (2 controllers), Jeremie (1); Leon is working on the observer test; a fourth member folder is still to be created from `_Template/`.
-- [ ] Run `robust_test({'controller1_William.mat','controller2_William.mat','controller1_Jeremie.mat'})` and put the comparison into section 7.
-- [ ] Observer-error graph: only `_Template/LQGI_run_Template.m` saves the observer matrices (`<name>_observer.mat`). Add the same two lines to `LQGI_run_William.m` and `LQGI_run_Jeremie.m` to get the graph for their controllers.
-- [x] Controller that works for references of 90-200 rad/s with load steps (`controller1_William.mat`, `controller2_William.mat`).
-- [ ] Load steps at references below about 85 rad/s still stall the model. Ask the supervisors whether the competition switches the load on at 70 rad/s, and whether the real engine behaves like the model there (not covered by any recording).
-- [ ] Ask the supervisors for the real lower limit of the ignition retardation (−30 °CA is assumed) and how the test bench applies `ISCS_Tu` / `ISCS_Ty` (assumed: normalized deviations from the nominal point).
-- [ ] Frequency analysis of every candidate (Bode of controller, loop `L`, sensitivity; high-frequency gain from speed noise to throttle) and clarify the TA's "two orders of magnitude" criterion.
-- [ ] Optional: send `controller1_Jeremie.mat` to the TA for a check in their simulation before Nov 30.
-- [ ] Add the `robust_test` comparison (2026-11-23, Jérémie: mean *J* over 10 profiles / stalls out of 11 stress cases: Jeremie 534 ± 52 / 0, William c1 1019 ± 71 / 2, William c2 1160 ± 76 / 2; stalls with throttle lag and V_m ×1.5). Not comparable to the *J* values in section 7 (noise ×1.5, other profiles).
-- [x] Duplicate `test_controller.m`/`live_test.m` copies removed; Leon's observer plot merged into `_Testing/live_test.m`, old package in `_Archive/` (2026-11-23).
-- [ ] Decide as a team which up to five controllers to test in the Nov 30 session, and which two to submit, then save them as `controller1.mat` and `controller2.mat` (the names the competition expects) and test them at the bench sessions (weeks of Nov 30 and Dec 7).
-- [ ] Reduce the throttle activity caused by noise (85-90 % of *J*), without losing the low-speed robustness.
+- [x] Team members designed controllers: William (2), Jeremie (1), Leon (1); candidates collected in `TestBench_3011/`.
+- [x] `robust_test` comparison and frequency analysis of the candidates (see section 7; `controller5` is not in the saved frequency figures).
+- [x] Frequency analysis scripts (`freq_analysis.m`, `run_freq.m`) and their check against the nonlinear model.
+- [x] Controller convention confirmed by class 9, slide 12: `u = ISCS_Tu·(C·x + D·e + 1)`, `e = ω_ref − ω`, throttle first, `Δu_ζ ≤ 0` clamp, no anti-windup shown.
+- [ ] **Bench session Nov 30:** ask the TA for the **lower limit of `Δu_ζ`** (class 9 slide 4 gives −40…−10 for the *nominal* value, slide 8 writes the range as `Δu_ζ,nom … 0`), whether there is stall protection, and whether the file names work. Bring a USB stick and get the recording of **every** run.
+- [ ] After the session: compute *J* from the recordings, compare the ranking with the simulation, compare the speed noise, and use the first data with `du_ign ≠ 0` to check the ignition path. Then choose the two controllers to submit.
+- [ ] Decide whether `controller7` replaces `controller4` in the run set.
+- [ ] Load steps at references below about 85-90 rad/s still stall the model; check how the real engine behaves there (no recording has a load step below 129 rad/s).
+- [ ] Large sudden down-steps of the reference: possible improvement by anti-windup is not available in the competition format (linear 12-state controller).
+- [ ] Observer-error graph: only `_Template/LQGI_run_Template.m` and the scripts that copy its last lines save `<name>_observer.mat`; the files in `TestBench_3011/` have none.
 - [ ] Reduce the identification error (fit restricted to 70-200 rad/s; `V_m` did not move from its guess).
 - [ ] Ask the supervisors for a recording with ignition steps, or accept the manual's formula for `Δu_ζ`.
 - [ ] Manual p. 23 bonus question: which part accounts for the auxiliary power (probably `β₀`/`η₀`, unconfirmed). Manual p. 31 bonus question: why are the Padé states not normalized.

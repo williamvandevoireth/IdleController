@@ -11,9 +11,27 @@
 | `controller5.mat` | Leon (copy of `Leon/controller1.mat`; **not** the same as this folder's `controller1.mat`) | 6 |
 | `controller6.mat` | new design of 2026-11-29 (same as 1 and 2); **spare** | 3 |
 
-The numbers below are the **new** ones. The figures in `freq_figures/`, the commit `11d6a01` and older messages use the old ones.
+The numbers below are the **new** ones. The commit `11d6a01` and older messages use the old ones.
 
 **Run order: 2 → 1 → 3 → 4 → 5**
+
+## `controller7`: improved version of William's `controller4` (optional, not yet in the run set)
+Same design as `controller4` except a slower observer, `qobs` 1e-5 instead of 1e-6 (rebuilt with `lqgi_design.m` and the analytic
+linearization, which at 1e-6 reproduces `controller4` to about 1 %). Simulation, checked on profiles not used in the search:
+
+| | `controller4` | `controller7` |
+|---|---:|---:|
+| J standard (Simulink, seeds 1-5) | 899 | **712** |
+| J `robust_test` (throttle part) | 1160 (980) | **885 (698)** |
+| `robust_test` stalls (11) | 2: lag (43), V_m ×1.5 | 2: lag (**35**), V_m ×1.5 |
+| 18 stress cases, stalls with clamp −15 or −40 / no clamp | 3 / 15 | 3 / **7** |
+| 200 → 70 without load, clamp −40 / −15 | 70 / 69 | 70 / 69 |
+| random profiles with 1.4 kW: min speed, clamp −40 / −15 | 45 / 42 | **20 / 20 (worse)** |
+| lowest reference surviving a load step, 1.2 / 1.4 kW, clamp −40 | **86 / 92** | 88 / 94 |
+| μ / delay margin | 0.80 / 171 ms | 0.78 / 168 ms |
+| throttle gain at 100 rad/s, noise-only J (linear) | 0.51 %/(rad/s), 496 | **0.34, 323** |
+
+To use it, run it **instead of** `controller4` (4th step).
 
 ## Ask the TA BEFORE the first run
 1. **What is the lower limit of Δu_ζ on the ECU?** No slide gives it: class 9 slide 4 gives −40 … −10 °CA as the range for the
@@ -148,5 +166,4 @@ This confirms that the linear analysis matches the **model**. It says nothing ab
 ## Files
 `build_testbench_set.m` rebuilds controller1-4 and controller6, not `controller5.mat` (uses `lqgi_design.m` and
 `../_Testing/linplant.m`).
-`freq_figures/` holds the controller Bode, comparison and noise-path figures made **with the old numbering** (old 3 = new 6,
-old 4 = new 3, old 5 = new 4; Leon's is not in them).
+`freq_figures/` holds the controller Bode, comparison and noise-path figures of controller1-5 and controller7 (current numbering).
