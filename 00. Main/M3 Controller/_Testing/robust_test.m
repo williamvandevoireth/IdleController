@@ -10,7 +10,7 @@ function R = robust_test(files, opt)
 %     3. extra criteria: speed overshoot when the load switches off, steady-state error
 %   R = robust_test({'controller1_Jeremie.mat','controller1_William.mat'})        all tests, comparison table
 %   R = robust_test('controller1_Jeremie.mat', quick=true)                        3 profiles only (faster)
-%   Options: seeds (1:10), nscale (1.5), du_min (-30), w_low (90), quick (false), P_on (1200)
+%   Options: seeds (1:10), nscale (1.5), du_min (-50), w_low (90), quick (false), P_on (1200)
 %   Runs on a private copy of the shared bench (Bench_ISCS_Robust.slx in M4 Competition/models, created on first use; the only
 %   change is the controller initial state, which accepts controllers with extra states). Shared files are not modified.
 %   Run time: about 40 simulations per controller (2-4 min each controller).
@@ -18,7 +18,7 @@ arguments
     files
     opt.seeds  (1,:) double = 1:10
     opt.nscale (1,1) double = 1.5
-    opt.du_min (1,1) double = -30
+    opt.du_min (1,1) double = -50
     opt.w_low  (1,1) double = 90
     opt.P_on   (1,1) double = 1200
     opt.quick  (1,1) logical = false

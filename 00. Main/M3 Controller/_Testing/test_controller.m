@@ -40,7 +40,7 @@ arguments
     opt.w_low    (1,1) double = 90
     opt.w_ref    (1,1) double = 100
     opt.P_on     (1,1) double = 1200
-    opt.du_min   (1,1) double = -30
+    opt.du_min   (1,1) double = -50
     opt.noise    (1,1) logical = true
     opt.t0       (1,1) double = 15
     opt.plot     (1,1) logical = true
