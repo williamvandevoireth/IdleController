@@ -13,7 +13,13 @@ load_W    = 1200;                     % W
 loadRamp  = true;                     % true: load ramp measured on our bench (with overshoot), false: instant step
 
 %% ---------------- paths and files ----------------
-here  = fileparts(mfilename('fullpath'));   tb = fileparts(here);   m3 = fileparts(tb);   main0 = fileparts(m3);
+here  = fileparts(mfilename('fullpath'));   tb = fileparts(here);   m3 = fileparts(tb);   main0 = fileparts(m3); here  = fileparts(mfilename('fullpath'));
+tb    = fileparts(here);
+m3    = fileparts(tb);
+main0 = fileparts(m3);
+
+% Ordner mit den Simulationsergebnissen
+results = fullfile(tb, 'results_3011');
 addpath(fullfile(here,'lib'), fullfile(m3,'_Testing'), m3, fullfile(m3,'_Models'), fullfile(main0,'M1 Model'), ...
         fullfile(main0,'M1 Model','models'), fullfile(main0,'M2 Identification'));
 rel = [compose("controller%d.mat",1:8), fullfile("Low_crossover_frequency", compose("controller%d.mat",9:13)), ...

@@ -23,15 +23,15 @@ k_zeta = 2.3345e-4;     %1/(degCA)^2  ignition efficiency coefficient, given (En
 eta_gen = 0.7;          %-            generator efficiency (Load Torque, valid for 70-200 rad/s)
 
 %% --- Parameters to identify: initial guesses (TEMP)
-alpha0 = 3e-6;          %m^2          throttle area offset, TEMP (Throttle Area)
-alpha1 = 6e-6;          %m^2          throttle area slope per % opening, TEMP (Throttle Area)
-Vm = 7e-3;              %m^3          intake manifold volume, TEMP (Intake Manifold)
-gamma0 = 0.6;           %-            volumetric efficiency, speed part, offset, TEMP (Engine Air Mass Flow)
-gamma1 = 0.002;         %s/rad        volumetric efficiency, speed part, slope, TEMP (Engine Air Mass Flow)
-eta0 = 0.3;             %-            Willans efficiency offset, TEMP (Engine Torque Generation)
-eta1 = -3e-4;           %s/rad        Willans efficiency slope, TEMP (Engine Torque Generation)
-beta0 = 7;              %Nm           friction torque, TEMP (Engine Torque Generation)
-Theta_e = 0.2;          %kg*m^2       engine inertia, TEMP (Engine Inertia)
+alpha0 = 1.776e-6;          %m^2          throttle area offset, TEMP (Throttle Area)
+alpha1 = 5.801e-6;          %m^2          throttle area slope per % opening, TEMP (Throttle Area)
+Vm = 7.5e-3;              %m^3          intake manifold volume, TEMP (Intake Manifold)
+gamma0 = 0.537;           %-            volumetric efficiency, speed part, offset, TEMP (Engine Air Mass Flow)
+gamma1 = 1.82e-3;         %s/rad        volumetric efficiency, speed part, slope, TEMP (Engine Air Mass Flow)
+eta0 = 0.428;             %-            Willans efficiency offset, TEMP (Engine Torque Generation)
+eta1 = -5.10e-4;           %s/rad        Willans efficiency slope, TEMP (Engine Torque Generation)
+beta0 = 11.13;              %Nm           friction torque, TEMP (Engine Torque Generation)
+Theta_e = 0.185;          %kg*m^2       engine inertia, TEMP (Engine Inertia)
 
 %% --- Initial conditions of the dynamic blocks: ONE operating point (idle), PROPOSAL to be agreed by the group
 % Values from the idle point of DummyMeasurementData.mat; replace by the real idle point of the test bench.
