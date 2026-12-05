@@ -18,10 +18,10 @@ ident = load('ident_fit_bench.mat').ident;          % parameters identified on o
 w_design = 90;      % rad/s   design speed
 du_nom   = -30;     % degCA   nominal ignition retardation (ignition reserve; k_max^2.5 = 1.80)
 P_design = 900;     % W       linearized constant-power load added to the design model (robustness at low speed)
-r1       = 0.03;   % penalty on u_alpha (normalized)
-r2       = 1.2;    % penalty on delta_u (normalized)
-qw       = 52;      % output weight, Q = qw*C'*C
-qobs     = 1e-4;    % observer weight (larger = slower observer, less throttle noise)
+r1       = 0.04;   % penalty on u_alpha (normalized)
+r2       = 0.7;    % penalty on delta_u (normalized)
+qw       = 100;      % output weight, Q = qw*C'*C
+qobs     = 1e-5;    % observer weight (larger = slower observer, less throttle noise)
 K1       = 0.25;    % scaling of the integrator state of the extension
 Ts       = 1e-3;    % s
 saveFile = 'controller1_Leon_Jeremie.mat';
@@ -71,20 +71,146 @@ kl = @(P,w) P/(w^2*constants.eta_gen*ident.Theta_e); % linearized constant-power
 As(iw,iw) = As(iw,iw) + kl(P_design, Lm.omega_e_nom);
 [Tb,Ab] = balance(As);  Bb = Tb\Bs;  Cb = Cs*Tb;     % rescale the states (Pade companion forms)
 
-%% ---------------- LQGI (manual p. 33-36) ----------------
-Ae = 0;  Be = [1 0];  Ce = [K1; 0];  De = eye(2);
-n  = size(Ab,1);
-A  = [Ab, Bb*Ce; zeros(1,n), Ae];   B = [Bb*De; Be];   C = [Cb, Ds*Ce];
-K  = lqr(A, B, qw*(C'*C), diag([r1 r2]));
-Lg = lqr(A', C', B*B', qobs)';
-nx = size(A,1);  Dc = zeros(2,1);
-ISCS_Ac = [Ae, -Be*K; zeros(nx,1), A - B*K - Lg*C];
-ISCS_Bc = [Be*Dc; -Lg];
+
+%% ---------------- LQGI design ----------------
+
+Ae = 0;
+Be = [1 0];
+Ce = [K1; 0];
+De = eye(2);
+
+n = size(Ab,1);
+
+A = [Ab, Bb*Ce;
+     zeros(1,n), Ae];
+
+B = [Bb*De;
+     Be];
+
+C = [Cb, Ds*Ce];
+
+%% 1. State feedback controller
+
+K = lqr(A, B, qw*(C'*C), diag([r1 r2]));
+
+pFB = eig(A-B*K);
+alphaFB = -max(real(pFB));
+
+%% 2. Standard LQR observer (current baseline)
+
+Lg_lqr = lqr(A', C', B*B', qobs)';
+
+pOBS_lqr = eig(A-Lg_lqr*C);
+alphaOBS_lqr = -max(real(pOBS_lqr));
+
+fprintf('\n========================================\n');
+fprintf('       STANDARD LQR OBSERVER\n');
+fprintf('========================================\n');
+
+fprintf('Feedback decay rate: %.6f 1/s\n', alphaFB);
+fprintf('Observer decay rate: %.6f 1/s\n', alphaOBS_lqr);
+fprintf('Observer/feedback ratio: %.4f\n', ...
+    alphaOBS_lqr/alphaFB);
+
+%% 3. Alternative observer with pole placement
+
+pA = eig(A);
+p_des = pA;
+
+% Move the slow complex pair
+idxSlow = abs(imag(pA)) > 0.5 & real(pA) > -1;
+p_des(idxSlow) = -0.8 + 1i*imag(pA(idxSlow));
+
+% Move the integrator pole
+idxInt = abs(pA) < 1e-8;
+p_des(idxInt) = -0.8;
+
+fprintf('\n========================================\n');
+fprintf('       OBSERVER POLE PLACEMENT\n');
+fprintf('========================================\n');
+
+try
+
+    Lg_place = place(A', C', p_des)';
+
+    pOBS_place = eig(A-Lg_place*C);
+    alphaOBS_place = -max(real(pOBS_place));
+
+    fprintf('Feedback decay rate: %.6f 1/s\n', alphaFB);
+    fprintf('Observer decay rate: %.6f 1/s\n', alphaOBS_place);
+    fprintf('Observer/feedback ratio: %.4f\n', ...
+        alphaOBS_place/alphaFB);
+
+    fprintf('Observer gain norm: %.4e\n', ...
+        norm(Lg_place,'fro'));
+
+    disp('Observer poles:');
+    disp(pOBS_place);
+
+catch ME
+
+    fprintf('Pole placement failed:\n%s\n', ME.message);
+
+    Lg_place = [];
+end
+
+%% 4. Check numerical observability
+
+Ob = obsv(A,C);
+sOb = svd(Ob);
+
+fprintf('\nObservability matrix:\n');
+fprintf('Rank: %d / %d\n', rank(Ob), size(A,1));
+fprintf('sigma_min/sigma_max: %.3e\n', sOb(end)/sOb(1));
+
+%% 5. Select observer
+
+observerMode = "lqr";  % "lqr" or "place"
+
+switch observerMode
+
+    case "lqr"
+        Lg = Lg_lqr;
+
+    case "place"
+        if isempty(Lg_place)
+            error('Pole-placement observer unavailable.');
+        end
+        Lg = Lg_place;
+
+    otherwise
+        error('Unknown observer mode.');
+end
+
+pOBS_selected = eig(A-Lg*C);
+alphaOBS_selected = -max(real(pOBS_selected));
+
+fprintf('\nSelected observer: %s\n', observerMode);
+fprintf('Observer decay rate: %.6f 1/s\n', alphaOBS_selected);
+fprintf('Observer/feedback ratio: %.4f\n', alphaOBS_selected/alphaFB);
+fprintf('Observer gain norm: %.4e\n', norm(Lg,'fro'));
+%% 6. Build controller realization
+
+nx = size(A,1);
+Dc = zeros(2,1);
+
+ISCS_Ac = [Ae, -Be*K;
+           zeros(nx,1), A-B*K-Lg*C];
+
+ISCS_Bc = [Be*Dc;
+           -Lg];
+
 ISCS_Cc = [Ce, -De*K];
 ISCS_Dc = De*Dc;
+
 sysc = ss(ISCS_Ac, ISCS_Bc, ISCS_Cc, ISCS_Dc);
 sysd = c2d(sysc, Ts, 'tustin');
-ISCS_Ad = sysd.A;  ISCS_Bd = sysd.B;  ISCS_Cd = sysd.C;  ISCS_Dd = sysd.D;
+
+ISCS_Ad = sysd.A;
+ISCS_Bd = sysd.B;
+ISCS_Cd = sysd.C;
+ISCS_Dd = sysd.D;
+
 ISCS_Tu = diag([Lm.u_alpha_nom, du_nom]);
 ISCS_Ty = Lm.omega_e_nom;
 % Zugehoerigen stationaeren Betriebspunkt fuer test_controller speichern
@@ -232,6 +358,36 @@ function L = linAt(omega_target, delta_u_nom, ident, constants, limits, data) %#
     f = fieldnames(V);  for i = 1:numel(f), assignin('base', f{i}, V.(f{i})); end
     [~,x0] = feval(model_norm,[],[],[],'sizes');
     [A,B,C,D] = linmod(model_norm, x0, [1;1]);
+    %% Observer pole investigation
+
+    qobs_test = [1e-7 1e-6 1e-5 1e-4 1e-3 ...
+        1e-2 1e-1 1 20];
+
+    fprintf('\n============================================\n');
+    fprintf('          OBSERVER POLE INVESTIGATION\n');
+    fprintf('============================================\n');
+
+    for q = qobs_test
+
+        Ltest = lqr(A', C', B*B', q)';
+
+        pOBS = eig(A - Ltest*C);
+
+        % Rechtsliegender Pol = langsamster Modus
+        [~, idx] = max(real(pOBS));
+        pSlow = pOBS(idx);
+
+        alphaOBS = -real(pSlow);
+
+        stable = all(real(pOBS) < 0);
+
+        fprintf(['qobs = %9.1e | alpha = %10.6f | ' ...
+            'slow pole = %10.6f %+10.6fi | ' ...
+            'stable = %d | norm(L) = %.4e\n'], ...
+            q, alphaOBS, real(pSlow), imag(pSlow), ...
+            stable, norm(Ltest,'fro'));
+
+    end
     fprintf('   u_alpha_nom %.4f %%, drift over last 5 s %.3f rad/s, max Re(eig) %.3f\n', u_alpha_nom, drift, max(real(eig(A))));
     L = struct('A',A,'B',B,'C',C,'D',D,'omega_e_nom',omega_e_nom,'u_alpha_nom',u_alpha_nom,'delta_u_nom',delta_u_nom, ...
                'p_m_nom',p_m_nom,'Q_nom',Q_nom,'drift',drift);
