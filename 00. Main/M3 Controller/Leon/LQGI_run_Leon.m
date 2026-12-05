@@ -15,19 +15,38 @@ main
 myDir = fileparts(mfilename('fullpath'));
 ident = load('ident_fit_bench.mat').ident;          % parameters identified on our bench recordings
 
-%% ---------------- tuning parameters ----------------
 w_design = 90;      % rad/s   design speed
 du_nom   = -30;     % degCA   nominal ignition retardation (ignition reserve; k_max^2.5 = 1.80)
 P_design = 900;     % W       linearized constant-power load added to the design model (robustness at low speed)
-r1   = 0.045;       % penalty on u_alpha (normalized)
-r2   = 1;           % penalty on delta_u (normalized)
-qw   = 52;          % output weight, Q = qw*C'*C
-qobs = 2e-3;        % observer weight (larger = slower observer, less throttle noise)
-K1   = 1;           % scaling of the integrator state of the extension
-Ts   = 1e-3;        % s
+r1       = 0.03;   % penalty on u_alpha (normalized)
+r2       = 1.2;    % penalty on delta_u (normalized)
+qw       = 52;      % output weight, Q = qw*C'*C
+qobs     = 1e-4;    % observer weight (larger = slower observer, less throttle noise)
+K1       = 0.25;    % scaling of the integrator state of the extension
+Ts       = 1e-3;    % s
 saveFile = 'controller1_Leon_Jeremie.mat';
-checkSpeeds = [70 100 140 200];                     % rad/s, robustness check (load off and 1.2 kW on)
+checkSpeeds = [70 100 140 200]; % rad/s, robustness check (load off and 1.2 kW on)
 
+
+%% Display initialized parameters in MATLAB console
+
+fprintf('\n========================================\n');
+fprintf('       CONTROLLER DESIGN PARAMETERS\n');
+fprintf('========================================\n');
+
+fprintf('w_design   = %.1f rad/s\n', w_design);
+fprintf('du_nom     = %.1f degCA\n', du_nom);
+fprintf('P_design   = %.1f W\n', P_design);
+fprintf('r1         = %.3f\n', r1);
+fprintf('r2         = %.2f\n', r2);
+fprintf('qw         = %.1f\n', qw);
+fprintf('qobs       = %.1e\n', qobs);
+fprintf('K1         = %.2f\n', K1);
+fprintf('Ts         = %.1e s\n', Ts);
+fprintf('saveFile   = %s\n', saveFile);
+fprintf('checkSpeeds = %s rad/s\n', mat2str(checkSpeeds));
+
+fprintf('========================================\n\n');
 %% ---------------- linear models (cached) ----------------
 cacheFile = fullfile(myDir, 'LinModels_Leon.mat');
 speeds = unique([w_design checkSpeeds]);
