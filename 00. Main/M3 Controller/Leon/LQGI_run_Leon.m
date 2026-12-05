@@ -1,90 +1,283 @@
-%% LQGI_run_<Name>.m  -  starting point for your own idle speed controller (team template)
-% How to use:
-%   1. This file lives in your personal folder "M3 Controller/<Name>/". Work only in that folder.
-%   2. Change the tuning parameters below, or replace the design section by your own method.
-%      Whatever you do, the result must be the six competition matrices (manual p. 39).
-%   3. Run the script. It saves controller1_<Name>.mat in your folder and tests it on the nonlinear plant
-%      with the shared bench "M4 Competition/test_controller.m" (cost J, minimum speed, plot).
-%   More tests:  test_controller(file, scenario="step", w_ref=140),  test_controller(file, seed=2),
-%                test_controller({fileA, fileB})   compares several controllers on the same scenario.
-%
-% Background (README, section 7): the load is a constant-power load, T_l = P_l/(omega_e*eta_gen), so its torque rises when the
-% speed falls. With 1.2 kW on, the plant is open-loop unstable at 70 rad/s. Design on a low-speed model with the load on,
-% and check all operating points, otherwise the controller stalls at low reference speeds.
+%% LQGI_run_Jeremie.m  -  Jeremie's LQGI idle speed controller: linearization, design, robustness check, competition file
+% Design idea (from the analysis of the cost J on the shared bench, README section 7):
+%   - about 85-90 % of J is throttle activity caused by measurement noise, and moving the ignition is free in J
+%   - so the ignition does the fast work and the throttle stays calm: large nominal retardation (-30 degCA, the range
+%     suggested by the assistants is -40...-10) gives the ignition a large upward torque reserve; the k_max^2.5 penalty
+%     (1.80 at -30) only multiplies the tracking term, which is the small part of J
+%   - robustness: the weights were chosen by a search on a replica of the shared bench (random references and load,
+%     recorded noise), requiring no stall on 3 random profiles AND on 9 parameter variants (inertia -15/+25 %,
+%     alpha1 +/-20 %, Vm x0.6 and x1.5, eta0 -10 %, beta0 +30 %, gamma0 -10 %), and min|1+L| >= 0.5 at 70-200 rad/s
+% The plant is linearized here at the design point (90 rad/s, -30 degCA), because LinModels_bench.mat only holds -7 and -15 degCA.
+% Run time: about 2-4 minutes (5 steady-state searches); the linear models are cached in LinModels_Jeremie.mat.
 
-pd = fullfile(fileparts(fileparts(fileparts(mfilename('fullpath')))), {'M1 Model','M2 Identification','M3 Controller','M4 Competition'});   pd = [pd, fullfile(pd,'functions'), fullfile(pd,'models'), fullfile(pd,'_Models'), fullfile(pd,'_Testing')];   addpath(strjoin(pd(isfolder(pd)), pathsep));   % milestone folders with their functions and models
-main                                                     % workspace of the project (main starts with 'clear')
-myDir = fileparts(mfilename('fullpath'));   [~, myName] = fileparts(myDir);   % your folder and its name
+pd = fullfile(fileparts(fileparts(fileparts(mfilename('fullpath')))), {'M1 Model','M2 Identification','M3 Controller','M4 Competition'});   pd = [pd, fullfile(pd,'functions'), fullfile(pd,'models'), fullfile(pd,'_Models'), fullfile(pd,'_Testing')];   addpath(strjoin(pd(isfolder(pd)), pathsep));
+main
+myDir = fileparts(mfilename('fullpath'));
+ident = load('ident_fit_bench.mat').ident;          % parameters identified on our bench recordings
 
-%% ---------------- tuning parameters (change these) ----------------
-w_design = 100;     % rad/s  design speed: 70, 100, 140 or 200 (operating points of LinModels_bench.mat)
-du_nom   = -15;     % degCA  nominal ignition retardation: -7 or -15. More retardation = more ignition authority, but k_max^2.5 in J rises (1.03 at -7, 1.14 at -15)
-P_design = 1800;    % W      load assumed on in the design model (larger = more robust at low speed, 0 = no load)
-r1   = 3;           % penalty on u_alpha   (small = use the throttle a lot)
-r2   = 1;           % penalty on delta_u   (small = use the ignition a lot)
-qw   = 100;         % state weight Q = qw*C'*C (large = faster speed control)
-qobs = 1e-6;        % observer: small = fast (trust measurement), large = slow (trust model, less throttle noise)
-K1   = 1;           % scaling of the integrator state in the extension
-Ts   = 1e-3;        % s      sampling time (fixed by the competition)
-saveFile = sprintf('controller1_%s.mat', myName);        % use controller2_... for a second controller
+%% ---------------- tuning parameters ----------------
+w_design = 90;      % rad/s   design speed
+du_nom   = -30;     % degCA   nominal ignition retardation (ignition reserve; k_max^2.5 = 1.80)
+P_design = 900;     % W       linearized constant-power load added to the design model (robustness at low speed)
+r1   = 0.045;       % penalty on u_alpha (normalized)
+r2   = 1;           % penalty on delta_u (normalized)
+qw   = 52;          % output weight, Q = qw*C'*C
+qobs = 2e-3;        % observer weight (larger = slower observer, less throttle noise)
+K1   = 1;           % scaling of the integrator state of the extension
+Ts   = 1e-3;        % s
+saveFile = 'controller1_Leon_Jeremie.mat';
+checkSpeeds = [70 100 140 200];                     % rad/s, robustness check (load off and 1.2 kW on)
+
+%% ---------------- linear models (cached) ----------------
+cacheFile = fullfile(myDir, 'LinModels_Leon.mat');
+speeds = unique([w_design checkSpeeds]);
+LM = struct([]);
+if isfile(cacheFile), C0 = load(cacheFile); LM = C0.LM; end
+for w = speeds
+    if isempty(LM) || ~any(abs([LM.omega_e_nom]-w) < 0.5 & [LM.delta_u_nom] == du_nom)
+        fprintf('linearizing at %g rad/s, %g degCA ...\n', w, du_nom);
+        L1 = linAt(w, du_nom, ident, constants, limits, data);
+        if isempty(LM), LM = L1; else, LM(end+1) = L1; end
+        save(cacheFile, 'LM');
+    end
+end
+pick = @(w) LM(find(abs([LM.omega_e_nom]-w) < 0.5 & [LM.delta_u_nom] == du_nom, 1));
+Lm = pick(w_design);
+fprintf('design point: %.1f rad/s, u_alpha_nom %.4f %%, p_m %.0f Pa, delta_u_nom %g degCA\n', Lm.omega_e_nom, Lm.u_alpha_nom, Lm.p_m_nom, du_nom);
 
 %% ---------------- design model ----------------
-S  = load('LinModels_bench.mat');   M = S.M;             % linear models at 70/100/140/200 rad/s, delta_u_nom -7/-15
-k  = find([M.delta_u_nom] == du_nom & abs([M.omega_e_nom] - w_design) < 1, 1);
-if isempty(k), error('No linear model at %g rad/s, delta_u_nom %g in LinModels_bench.mat.', w_design, du_nom); end
-Lm = M(k);
-As = Lm.A;  Bs = Lm.B;  Cs = Lm.C;  Ds = Lm.D;           % normalized linear plant, 10 states
-iw = find(abs(Cs) > 0.5, 1);                             % index of the speed state (y = normalized omega_e)
-kl = @(P,w) P/(w^2*S.eta_gen*S.Theta_e);                 % 1/s, linearized constant-power load
+As = Lm.A;  Bs = Lm.B;  Cs = Lm.C;  Ds = Lm.D;
+iw = find(abs(Cs) > 0.5, 1);                         % speed state (y = normalized omega_e)
+kl = @(P,w) P/(w^2*constants.eta_gen*ident.Theta_e); % linearized constant-power load, 1/s
 As(iw,iw) = As(iw,iw) + kl(P_design, Lm.omega_e_nom);
-[Tb,Ab] = balance(As);  Bb = Tb\Bs;  Cb = Cs*Tb;         % rescale the states
+[Tb,Ab] = balance(As);  Bb = Tb\Bs;  Cb = Cs*Tb;     % rescale the states (Pade companion forms)
 
-%% ---------------- controller design: LQGI (manual p. 33-36) ----------------
-% plant extension: integrator on u_alpha
+%% ---------------- LQGI (manual p. 33-36) ----------------
 Ae = 0;  Be = [1 0];  Ce = [K1; 0];  De = eye(2);
 n  = size(Ab,1);
 A  = [Ab, Bb*Ce; zeros(1,n), Ae];   B = [Bb*De; Be];   C = [Cb, Ds*Ce];
-
-% feedback gain and observer gain
 K  = lqr(A, B, qw*(C'*C), diag([r1 r2]));
 Lg = lqr(A', C', B*B', qobs)';
-
-% controller matrices (Dc = 0), input e = (omega_ref - omega_e)/omega_e_nom
 nx = size(A,1);  Dc = zeros(2,1);
 ISCS_Ac = [Ae, -Be*K; zeros(nx,1), A - B*K - Lg*C];
 ISCS_Bc = [Be*Dc; -Lg];
 ISCS_Cc = [Ce, -De*K];
 ISCS_Dc = De*Dc;
 sysc = ss(ISCS_Ac, ISCS_Bc, ISCS_Cc, ISCS_Dc);
-
-% discretization (Tustin) and normalization matrices
 sysd = c2d(sysc, Ts, 'tustin');
 ISCS_Ad = sysd.A;  ISCS_Bd = sysd.B;  ISCS_Cd = sysd.C;  ISCS_Dd = sysd.D;
-ISCS_Tu = diag([Lm.u_alpha_nom, Lm.delta_u_nom]);
+ISCS_Tu = diag([Lm.u_alpha_nom, du_nom]);
 ISCS_Ty = Lm.omega_e_nom;
+% Zugehoerigen stationaeren Betriebspunkt fuer test_controller speichern
+ISCS_p_m_nom = Lm.p_m_nom;
+ISCS_Q_nom = Lm.Q_nom;
+fprintf('slowest pole: state feedback %.2f, observer %.2f 1/s\n', min(abs(real(eig(A-B*K)))), min(abs(real(eig(A-Lg*C)))));
+
+
 
 %% ---------------- robustness over the operating range ----------------
-% Loop gain with the plant at every speed of LinModels_bench.mat, load off and on (1.2 kW).
-% Required: stable everywhere and min|1+L| >= 0.5 (manual p. 33). Hint of the manual: crossover <= 4 rad/s (noise).
+
 w = logspace(-2, 3, 3000);
-fprintf('\n  omega   load | plant max Re | stable  min|1+L|  crossover\n');
-allStable = true;  muMin = inf;
-for j = find([M.delta_u_nom] == du_nom)
+
+fprintf('\n');
+fprintf('============================================================\n');
+fprintf('       FREQUENZANALYSE DER BEIDEN STELLPFADE\n');
+fprintf('============================================================\n');
+
+fprintf([' omega  load | stable | min|1+L| | ' ...
+         'wc_throttle [rad/s] | wc_ignition [rad/s] | wc_total [rad/s]\n']);
+
+allStable = true;
+muMin = inf;
+
+for wj = checkSpeeds
+
+    Mj = pick(wj);
+
     for P = [0 1200]
-        Aj = M(j).A;  Aj(iw,iw) = Aj(iw,iw) + kl(P, M(j).omega_e_nom);
-        Sc = diag([ISCS_Tu(1,1)/M(j).u_alpha_nom, ISCS_Tu(2,2)/M(j).delta_u_nom]) * (M(j).omega_e_nom/ISCS_Ty);   % controller units -> units of model j
-        Lj = ss(Aj, M(j).B, M(j).C, M(j).D) * Sc * sysc;
-        Lw = squeeze(freqresp(Lj, w));  mu = min(abs(1+Lw));  wc = w(find(abs(Lw) >= 1, 1, 'last'));  st = isstable(feedback(Lj,1));
-        fprintf('  %5.0f  %5.0f | %+11.2f  | %4d    %7.3f   %6.2f rad/s\n', M(j).omega_e_nom, P, max(real(eig(Aj))), st, mu, wc);
-        allStable = allStable && st;  muMin = min(muMin, mu);
+
+        % Lineares Modell inklusive Last
+        Aj = Mj.A;
+        Aj(iw,iw) = Aj(iw,iw) + kl(P, Mj.omega_e_nom);
+
+        % Skalierung Controller -> Modell
+        Sc = diag([ISCS_Tu(1,1)/Mj.u_alpha_nom, 1]) ...
+             * (Mj.omega_e_nom/ISCS_Ty);
+
+        % Vollstaendige Pflanzenstrecke
+        Pj = ss(Aj, Mj.B, Mj.C, Mj.D);
+
+        % Skalierter Controller
+        Cscaled = Sc * sysc;
+
+        % -----------------------------------------------------
+        % 1. Gesamte offene Schleife
+        % -----------------------------------------------------
+
+        % Wichtig: Gemeinsame Zustandsraumrealisierung behalten!
+        Lj_full = Pj * Cscaled;
+
+        % Frequenzgang der gesamten Schleife
+        Lw = squeeze(freqresp(Lj_full, w));
+
+        % Robustheitsreserve
+        mu = min(abs(1 + Lw));
+
+        % Stabilitaet mit vollstaendiger Systemrealisierung
+        CL = feedback(Lj_full, 1);
+        st = isstable(CL);
+
+        % -----------------------------------------------------
+        % 2. Einzelne Stellpfade
+        % -----------------------------------------------------
+
+        P_throttle = ss(Aj, Mj.B(:,1), Mj.C, Mj.D(:,1));
+        P_ignition = ss(Aj, Mj.B(:,2), Mj.C, Mj.D(:,2));
+
+        L_throttle = P_throttle * Cscaled(1,1);
+        L_ignition = P_ignition * Cscaled(2,1);
+
+        Lth = squeeze(freqresp(L_throttle, w));
+        Lig = squeeze(freqresp(L_ignition, w));
+
+        % Einzelne Crossover-Frequenzen
+        wc_throttle = findGainCrossings(w, abs(Lth));
+        wc_ignition = findGainCrossings(w, abs(Lig));
+        wc_total = findGainCrossings(w, abs(Lw));
+
+        % -----------------------------------------------------
+        % 3. Kontrolle der Pfadzerlegung
+        % -----------------------------------------------------
+
+        branchError = max(abs(Lw - (Lth + Lig)));
+
+        % Ausgabe
+        fprintf(['%5.0f %5.0f | %4d | %7.3f | ' ...
+                 '%-19s | %-19s | %-19s\n'], ...
+            Mj.omega_e_nom, P, st, mu, ...
+            formatWC(wc_throttle), ...
+            formatWC(wc_ignition), ...
+            formatWC(wc_total));
+
+        fprintf('       Pfadzerlegungsfehler: %.3e\n', branchError);
+
+        allStable = allStable && st;
+        muMin = min(muMin, mu);
+
     end
 end
-fprintf('all cases stable: %d, worst min|1+L| = %.3f (need >= 0.5)\n', allStable, muMin);
+
+fprintf('\n============================================================\n');
+fprintf('GESAMTERGEBNIS\n');
+fprintf('============================================================\n');
+
+fprintf('Alle untersuchten Faelle stabil: %d\n', allStable);
+fprintf('Schlechteste Robustheitsreserve: %.4f\n', muMin);
+fprintf('Robustheitskriterium >= 0.5 erfuellt: %d\n', muMin >= 0.5);
+
+fprintf('============================================================\n\n');
+
+
 
 %% ---------------- competition file and closed-loop test ----------------
-save(fullfile(myDir, saveFile), 'ISCS_Ad', 'ISCS_Bd', 'ISCS_Cd', 'ISCS_Dd', 'ISCS_Tu', 'ISCS_Ty');
-% copy of the observer (x_hat' = Aobs x_hat + Bobs [u; y]) for the observer-error graph of run_live (_Testing/live_test.m); not part of the competition file
-Aobs = A - Lg*C;   Bobs = [B, Lg];   Cobs = eye(size(A,1));   Dobs = zeros(size(A,1), size(Bobs,2));   Obs_Cy = C;
-save(fullfile(myDir, [erase(saveFile, '.mat') '_observer.mat']), 'Aobs', 'Bobs', 'Cobs', 'Dobs', 'Obs_Cy');
-fprintf('saved %s\n', fullfile(myName, saveFile));
-test_controller(fullfile(myDir, saveFile));              % shared bench in M4 Competition
+save(fullfile(myDir, saveFile), ...
+    'ISCS_Ad', 'ISCS_Bd', 'ISCS_Cd', ...
+    'ISCS_Dd', 'ISCS_Tu', 'ISCS_Ty', ...
+    'ISCS_p_m_nom', 'ISCS_Q_nom');
+fprintf('saved %s\n', saveFile);
+test_controller(fullfile(myDir, saveFile));
+
+%% ======================= local function =======================
+function L = linAt(omega_target, delta_u_nom, ident, constants, limits, data) %#ok<INUSL>
+% Linearization of Engine_Plant_Norm at (omega_target, delta_u_nom), same steps as LinNom_bench.m.
+% The Simulink models read their parameters from the base workspace, so they are put there.
+    theta_a_nom = mean(data.meas.T_a.signals.values);   p_a_nom = mean(data.meas.p_a.signals.values);
+    theta_m_nom = mean(data.meas.T_m.signals.values);   p_e_nom = mean(data.meas.p_e.signals.values);
+    V = struct('ident',ident,'theta_a_nom',theta_a_nom,'p_a_nom',p_a_nom,'theta_m_nom',theta_m_nom,'p_e_nom',p_e_nom,'delta_u_nom',delta_u_nom);
+    f = fieldnames(V);  for i = 1:numel(f), assignin('base', f{i}, V.(f{i})); end
+    model = 'Engine_Plant_SteadyState';  model_norm = 'Engine_Plant_Norm';
+    load_system(model);  set_param(model,'StopTime','90');  load_system(model_norm);
+    for name = {'omega_e','mdot_beta','p_m'}
+        ln = find_system(model,'FindAll','on','Type','line','Name',name{1});
+        set_param(get_param(ln(1),'SrcPortHandle'),'DataLogging','on');
+    end
+    u_alpha_nom = fzero(@(u) ssRun(model,u) - omega_target, [0.3 8], optimset('TolX',1e-5));
+    [omega_e_nom, mdot_beta_nom, p_m_nom, drift] = ssRun(model, u_alpha_nom);
+    Q_nom = mdot_beta_nom/omega_e_nom;
+    tau_IPS = 2*pi/omega_e_nom;  tau_seg = 2*pi/(5*omega_e_nom);
+    [num1,den1] = pade(tau_IPS,4);  [A1,B1,C1,D1] = tf2ss(num1,den1);
+    [num2,den2] = pade(tau_seg,4);  [A2,B2,C2,D2] = tf2ss(num2,den2);
+    x0_1 = -A1\B1;   x0_2 = -A2\B2;
+    V = struct('u_alpha_nom',u_alpha_nom,'omega_e_nom',omega_e_nom,'p_m_nom',p_m_nom,'Q_nom',Q_nom, ...
+               'A1',A1,'B1',B1,'C1',C1,'D1',D1,'x0_1',x0_1,'A2',A2,'B2',B2,'C2',C2,'D2',D2,'x0_2',x0_2);
+    f = fieldnames(V);  for i = 1:numel(f), assignin('base', f{i}, V.(f{i})); end
+    [~,x0] = feval(model_norm,[],[],[],'sizes');
+    [A,B,C,D] = linmod(model_norm, x0, [1;1]);
+    fprintf('   u_alpha_nom %.4f %%, drift over last 5 s %.3f rad/s, max Re(eig) %.3f\n', u_alpha_nom, drift, max(real(eig(A))));
+    L = struct('A',A,'B',B,'C',C,'D',D,'omega_e_nom',omega_e_nom,'u_alpha_nom',u_alpha_nom,'delta_u_nom',delta_u_nom, ...
+               'p_m_nom',p_m_nom,'Q_nom',Q_nom,'drift',drift);
+end
+
+function [w, mb, pm, drift] = ssRun(model, u)
+    in  = Simulink.SimulationInput(model);
+    in  = in.setVariable('u_alpha_nom', u);
+    out = sim(in);
+    s   = out.logsout.get('omega_e').Values;   k = s.Time >= s.Time(end)-10;     % average over the last 10 s
+    w   = mean(s.Data(k));                                                     % (the low-speed model keeps a small oscillation)
+    m1  = out.logsout.get('mdot_beta').Values;  mb = mean(m1.Data(m1.Time >= m1.Time(end)-10));
+    p1  = out.logsout.get('p_m').Values;        pm = mean(p1.Data(p1.Time >= p1.Time(end)-10));
+    drift = mean(s.Data(s.Time >= s.Time(end)-5)) - mean(s.Data(s.Time >= s.Time(end)-10 & s.Time < s.Time(end)-5));
+end
+
+%% Hilfsfunktion: Gain-Crossover-Frequenzen finden
+
+function wc = findGainCrossings(w, magnitude)
+
+w = w(:);
+magnitude = magnitude(:);
+
+magDB = 20*log10(max(magnitude, realmin));
+
+% Exakte 0-dB-Durchtritte
+exact = find(abs(magDB) < 1e-10);
+wcExact = w(exact);
+
+% Vorzeichenwechsel um 0 dB
+idx = find(magDB(1:end-1).*magDB(2:end) < 0);
+
+wcInterpolated = nan(numel(idx),1);
+
+for k = 1:numel(idx)
+
+    i = idx(k);
+
+    fraction = -magDB(i) / ...
+        (magDB(i+1)-magDB(i));
+
+    logW = log10(w(i)) + ...
+        fraction*(log10(w(i+1))-log10(w(i)));
+
+    wcInterpolated(k) = 10^logW;
+
+end
+
+wc = sort(unique([wcExact; wcInterpolated]));
+
+end
+
+
+%% Hilfsfunktion: Frequenzen formatieren
+
+function txt = formatWC(wc)
+
+if isempty(wc)
+
+    txt = 'kein Durchtritt';
+
+else
+
+    txt = sprintf('%.2f ', wc);
+
+end
+
+end

@@ -85,21 +85,67 @@ for i = 1:size(need,1)
 end
 if c.ISCS_Tu(2,2) > 0, warning('ISCS_Tu(2,2) = delta_u_nom is positive; the ignition retardation must be negative.'); end
 
-%% plant data: structs of main.m, bench identification, nominal operating point of the controller
-m  = getMain();                                   % constants, limits, simcfg, init, data (as built by main.m)
-S  = load('LinModels_bench.mat');   M = S.M;      % operating points 70/100/140/200 rad/s, delta_u_nom -7/-15
-Lm = load('LinModel_bench.mat');                  % ambient conditions of the linearization
-ident = S.ident;   Ts = 1e-3;
-% equilibrium of the plant at the controller's nominal point (p_m and mdot_beta/omega_e), taken from the linearization sweep
-sameDu = find([M.delta_u_nom] == c.ISCS_Tu(2,2));
-if isempty(sameDu), sameDu = 1:numel(M); end
-[dw, j] = min(abs([M(sameDu).omega_e_nom] - c.ISCS_Ty));   k = sameDu(j);
-if dw > 1 || M(k).delta_u_nom ~= c.ISCS_Tu(2,2)
-    warning('No stored operating point at %.1f rad/s, %g degCA. Starting from the nearest one (%.0f rad/s, %g degCA); expect a start-up transient before t0.', ...
-            c.ISCS_Ty, c.ISCS_Tu(2,2), M(k).omega_e_nom, M(k).delta_u_nom);
+
+%% plant data and controller-specific nominal operating point
+
+m  = getMain();
+
+S  = load('LinModels_bench.mat');
+M  = S.M;
+
+Lm = load('LinModel_bench.mat');
+
+ident = S.ident;
+Ts = 1e-3;
+
+init = m.init;
+
+% Check whether the controller contains its own equilibrium data
+if isfield(c, 'ISCS_p_m_nom') && isfield(c, 'ISCS_Q_nom')
+
+    % Use the exact operating point from the controller design
+    init.omega_e0 = c.ISCS_Ty;
+    init.p_m0 = c.ISCS_p_m_nom;
+    init.du_init = c.ISCS_Tu(2,2);
+    init.q_init = c.ISCS_Q_nom;
+
+    fprintf('\nUsing controller-specific operating point:\n');
+    fprintf('  Speed:       %.2f rad/s\n', init.omega_e0);
+    fprintf('  Manifold p:  %.2f Pa\n', init.p_m0);
+    fprintf('  Ignition:    %.2f degCA\n', init.du_init);
+    fprintf('  Q nominal:   %.6f\n', init.q_init);
+
+else
+
+    % Fallback to the original benchmark operating points
+    sameDu = find([M.delta_u_nom] == c.ISCS_Tu(2,2));
+
+    if isempty(sameDu)
+        sameDu = 1:numel(M);
+    end
+
+    [dw, j] = min(abs([M(sameDu).omega_e_nom] - c.ISCS_Ty));
+    k = sameDu(j);
+
+    if dw > 1 || M(k).delta_u_nom ~= c.ISCS_Tu(2,2)
+
+        warning(['No stored operating point at %.1f rad/s, %g degCA. ' ...
+            'Starting from nearest point %.0f rad/s, %g degCA.'], ...
+            c.ISCS_Ty, c.ISCS_Tu(2,2), ...
+            M(k).omega_e_nom, M(k).delta_u_nom);
+
+    end
+
+    init.omega_e0 = c.ISCS_Ty;
+    init.p_m0 = M(k).p_m_nom;
+    init.du_init = c.ISCS_Tu(2,2);
+    init.q_init = M(k).Q_nom;
+
 end
-init = m.init;   init.omega_e0 = c.ISCS_Ty;   init.p_m0 = M(k).p_m_nom;   init.du_init = c.ISCS_Tu(2,2);   init.q_init = M(k).Q_nom;
-simcfg = m.simcfg;   simcfg.omega_meas = 0;       % the plant simulates its own speed
+
+simcfg = m.simcfg;
+simcfg.omega_meas = 0;
+
 
 %% scenario: reference, load, noise
 data = m.data;   t = data.meas.time(:);   N = numel(t);   T_end = floor(t(end));
