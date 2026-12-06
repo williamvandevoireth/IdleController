@@ -13,7 +13,7 @@ theta_a_nom = mean(data.meas.T_a.signals.values);
 p_a_nom     = mean(data.meas.p_a.signals.values);
 theta_m_nom = mean(data.meas.T_m.signals.values);
 p_e_nom     = mean(data.meas.p_e.signals.values);
-load_system(model);  set_param(model,'StopTime','30');  load_system(model_norm);
+load_system(model);  set_param(model,'StopTime','60');   % 60 s: at 70 rad/s 30 s did not settle (drift -2 rad/s)  load_system(model_norm);
 for name = {'omega_e','mdot_beta','p_m'}
     ln = find_system(model,'FindAll','on','Type','line','Name',name{1});
     set_param(get_param(ln(1),'SrcPortHandle'),'DataLogging','on');
@@ -23,8 +23,13 @@ M = struct([]);
 fprintf('\n%8s %8s | %9s %9s %7s | %22s | %9s %9s | %s\n','omega','delta_u','u_alpha','p_m','drift','slow mode','gain u_a','gain d_u','max Re(eig)');
 for delta_u_nom = retards
     for omega_target = speeds
-        u_alpha_nom = fzero(@(u) ssRun(model,u) - omega_target, [0.6 6], optimset('TolX',1e-4));
-        [omega_e_nom, mdot_beta_nom, p_m_nom, drift] = ssRun(model, u_alpha_nom);
+        ua_guess = interp1([70 100 140 200], [0.93 1.53 2.42 3.97], omega_target, 'linear', 'extrap');   % steady state, 2026-11-16 sweep
+        % start at the target (not at the first sample of the recording, 119 rad/s): from there the engine stalls on the way down to 70
+        c = constants;   init0 = init;   init0.omega_e0 = omega_target;   init0.p_m0 = 21000;   init0.du_init = delta_u_nom;
+        lp = (c.Vc+c.Vd)/c.Vd - (c.Vc/c.Vd)*(p_e_nom/init0.p_m0)^(1/c.kappa);
+        init0.q_init = init0.p_m0*c.Vd/(4*pi*c.R*theta_m_nom)*lp*(ident.gamma0+ident.gamma1*omega_target)/(1+1/(c.lambda*c.sigma0));
+        u_alpha_nom = fzero(@(u) ssRun(model,u,init0) - omega_target, ua_guess*[0.85 1.2], optimset('TolX',1e-4));
+        [omega_e_nom, mdot_beta_nom, p_m_nom, drift] = ssRun(model, u_alpha_nom, init0);
         Q_nom = mdot_beta_nom/omega_e_nom;
         tau_IPS = 2*pi/omega_e_nom;  tau_seg = 2*pi/(5*omega_e_nom);
         [num1,den1] = pade(tau_IPS,4);  [A1,B1,C1,D1] = tf2ss(num1,den1);
@@ -45,9 +50,10 @@ Theta_e = ident.Theta_e;  eta_gen = constants.eta_gen;
 save(fullfile(fileparts(which('LinSweep_bench')),'LinModels_bench.mat'), 'M','Theta_e','eta_gen','ident')
 disp('Saved LinModels_bench.mat')
 
-function [w, mb, pm, drift] = ssRun(model, u)
+function [w, mb, pm, drift] = ssRun(model, u, init0)
     in  = Simulink.SimulationInput(model);
     in  = in.setVariable('u_alpha_nom', u);
+    in  = in.setVariable('init', init0);
     out = sim(in);
     s   = out.logsout.get('omega_e').Values;
     w   = s.Data(end);
