@@ -10,6 +10,7 @@ addpath(fileparts(mfilename('fullpath')));   % so that live_test is found from a
 
 %% ---------------- settings ----------------
 ctrlFile = 'controller1_William.mat';    % competition-format file; a bare name is found in any personal folder of M3 Controller
+%ctrlFile = fullfile(fileparts(mfilename('fullpath')), '..', 'TestBench_3011', 'controller17.mat');
 P_on     = 1200;                         % W      load power when the load is on
 rand_on  = [4 12];                       % s      random load: how long it stays on  (min max)
 rand_off = [4 12];                       % s      random load: how long it stays off (min max)

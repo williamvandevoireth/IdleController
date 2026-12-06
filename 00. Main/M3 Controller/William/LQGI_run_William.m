@@ -21,7 +21,7 @@ end
 % r1, r2           penalty on u_alpha, delta_u (small = use a lot of it)
 % qw               state weight Q = qw*C'*C (large = faster speed control)
 % qobs             observer: small = fast (trust measurement), large = slow (trust model, less throttle noise)
-K1   = 1;       % scaling of the integrator state in the extension
+K1   = 10;       % scaling of the integrator state in the extension
 Ts   = 1e-3;    % s sampling time (fixed by the competition)
 saveFile = sprintf('controller%d_William.mat', ctrl);
 

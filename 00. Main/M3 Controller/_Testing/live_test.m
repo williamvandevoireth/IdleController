@@ -90,7 +90,8 @@ sig = { 'speed', 'speed \omega_e',            1, [0.85 0.10 0.10], true
         'Tl',    'load torque T_l',           5, [0.30 0.75 0.93], false
         'mda',   'air flow throttle',         6, [0 0.45 0.74],    false
         'mdb',   'air flow engine',           6, [0.85 0.33 0.10], false
-        'Pl',    'load power P_l',            7, [0.5 0.5 0.5],    true };
+        'Pl',    'load power P_l',            7, [0.5 0.5 0.5],    true
+        'wm',    'measured speed (with noise)', 1, [0.30 0.50 0.90], true };   % keep last: val is appended in onTick
 axTitle = {'Speed [rad/s]', 'Throttle [%]', 'Ignition retardation [degCA]', 'Manifold pressure [kPa]', 'Torque [Nm]', 'Air mass flow [g/s]', 'Load power [W]'};
 if hasObs        % extra graph with the observer error, below the speed graph's signals
     sig = [sig(1:3,:); {'eobs', 'observer error (\omega_{e,obs} - \omega_{e,meas})', 8, [0 0.45 0.74], true}; sig(4:end,:)];
@@ -215,6 +216,12 @@ if ud.hasObs                      % observer estimate of the speed minus the mea
     end
     val = [val(1:3), e_obs, val(4:end)];
 end
+wm = NaN;                         % speed the controller sees: plant speed + recorded bench noise (output of block 'meas')
+try
+    rm = get_param([mdl '/meas'], 'RuntimeObject');   wm = double(rm.OutputPort(1).Data);
+catch
+end
+val(end+1) = wm;
 for i = 1:numel(val), if isfinite(val(i)), addpoints(ud.ln(i), ts, val(i)); end, end
 x = [max(0, ts - ud.win), max(ts, ud.win)];
 for a = 1:numel(ud.ax)
