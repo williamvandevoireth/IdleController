@@ -28,6 +28,7 @@ for k = 2:n
     end
 end
 lab = compose("run %d, controller%d", T.run, T.controller);
+col = lines(n);   % one fixed colour per run, used in every panel
 
 %% ---------------- figure ----------------
 fig = figure('Name', 'compare full runs', 'NumberTitle', 'off', 'Position', [60 60 1100 950]);
@@ -36,19 +37,19 @@ title(tl, 'Test bench 2026-11-30, same reference profile');
 
 ax(1) = nexttile(tl);  hold on;
 plot(D{1}.t, D{1}.wr, 'k--', 'LineWidth', 1.4, 'DisplayName', 'reference');
-for k = 1:n, plot(D{k}.t, D{k}.om, 'LineWidth', 1.0, 'DisplayName', lab(k)); end
+for k = 1:n, plot(D{k}.t, D{k}.om, 'Color', col(k,:), 'LineWidth', 1.0, 'DisplayName', lab(k)); end
 yline(50, ':r', 'stall limit', 'HandleVisibility', 'off'); grid on; ylabel('\omega_e [rad/s]'); legend('Location', 'best');
 
 ax(2) = nexttile(tl);  hold on;
-for k = 1:n, plot(D{k}.t, D{k}.om - D{k}.wr, 'LineWidth', 0.8); end
+for k = 1:n, plot(D{k}.t, D{k}.om - D{k}.wr, 'Color', col(k,:), 'LineWidth', 0.8); end
 grid on; ylabel('\omega_e - \omega_{ref} [rad/s]');
 
 ax(3) = nexttile(tl);  hold on;
-for k = 1:n, plot(D{k}.t, D{k}.ua, 'LineWidth', 0.6); end
+for k = 1:n, plot(D{k}.t, D{k}.ua, 'Color', col(k,:), 'LineWidth', 0.6); end
 grid on; ylabel('u_\alpha [%]');
 
 ax(4) = nexttile(tl);  hold on;
-for k = 1:n, plot(D{k}.t, D{k}.du, 'LineWidth', 0.6); end
+for k = 1:n, plot(D{k}.t, D{k}.du, 'Color', col(k,:), 'LineWidth', 0.6); end
 grid on; ylabel('\Deltau_\zeta [°CA]'); xlabel('t [s]');
 
 linkaxes(ax, 'x');  xlim(ax(1), [0 120]);

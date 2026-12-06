@@ -9,14 +9,15 @@
 | **Tools** | MATLAB / Simulink R2026b (Control System Toolbox for `lqr`, `c2d`, `margin`) |
 | **Team** | 3 to 5 people; the exercise gives up to 0.25 grade points, the grade itself is a 30 min oral exam that also covers the exercise |
 | **Manual** | `2026_ExerciseInstructionsManual.pdf` (not in this repo). Page numbers below are the printed ones |
-| **State** | **2026-11-29** — see [Status](#1-status) |
+| **State** | **2026-12-06** — see [Status](#1-status) |
 
 > [!IMPORTANT]
-> **Next: test bench session, Mon 2026-11-30, 14:00.** Controller files, run order, questions for the TA and a notes table are in
-> [`00. Main/M3 Controller/TestBench_3011/SESSION_PLAN.md`](00.%20Main/M3%20Controller/TestBench_3011/SESSION_PLAN.md) (read it before the session).
-> **All controller results are simulation only; no controller has run on the real engine yet.** Two limits found in simulation:
-> a load step at a reference below about **82 rad/s** (up to about 90, depending on the controller; at 1.2 kW) stalls every controller tested for it, and some controllers stall on a
-> **large, sudden drop of the reference** towards 70 rad/s, even without load. The ECU's lower limit of the ignition retardation is unknown.
+> **First test bench session done (Mon 2026-11-30): five runs, two of them stalled.** What was run, the recordings and the plots are in
+> [Test bench session 2026-11-30](#test-bench-session-2026-11-30-m3-controllertestbench_3011results3011) (section 7). Short version: controllers 9 and 8 stalled when the load
+> switched on (runs 010 and 012); controllers 2, 12 and 3 survived the full profile (runs 011, 013, 014), but 12 tracks slowly and 3 and 2 oscillate at about 9-11 rad/s.
+> The controllers in the test bench set were designed in simulation only; the model is off by about 10 rad/s, and no recording had `du_ign ≠ 0` before this session.
+> Limits found in simulation: a load step at a reference below about **82 rad/s** (up to about 90 at 1.2 kW) stalls every controller tested for it, and some controllers stall on a
+> **large, sudden drop of the reference** towards 70 rad/s, even without load.
 
 ## Contents
 1. [Status](#1-status) · 2. [Repository layout](#2-repository-layout) · 3. [Quick start](#3-quick-start) · 4. [Data](#4-data) · 5. [The plant model](#5-the-plant-model) · 6. [Procedure per milestone](#6-procedure-per-milestone) · 7. [Results so far](#7-results-so-far) · 8. [Open items](#8-open-items) · 9. [Reference](#9-reference)
@@ -30,7 +31,7 @@
 | 1 | Nonlinear plant model in Simulink | Oct 25 | ✅ done | `M1 Model/models/Engine_Plant.slx` |
 | 2 | Parameter identification and validation | Nov 8 | ⚠️ done, error ≈ 10 rad/s | `M2 Identification/` |
 | 3 | Normalization, linearization, controller working in simulation | Nov 29 | ⚠️ works in simulation, with the stall limits above | `M3 Controller/` |
-| 4 | Controller on the test bench, competition | Dec 10 ¹ | ⬜ first session Nov 30 | `M3 Controller/TestBench_3011/` |
+| 4 | Controller on the test bench, competition | Dec 10 ¹ | 🔄 first session done Nov 30, results below | `M3 Controller/TestBench_3011/` |
 
 ¹ Class 4 said Dec 13, classes 5 and 6 say Dec 10; the class fact sheet lists the competition on Dec 11.
 
@@ -42,7 +43,7 @@
 - **William** (`M3 Controller/William/`): `LQGI_run_William.m`, two controller files.
 - **Jeremie** (`M3 Controller/Jeremie/`): `LQGI_run_Jeremie.m` designs at 90 rad/s with `Δu_ζ,nom = −30 °CA` (the ignition does the fast work, the throttle stays calm), `qobs = 2e-3`, `r₁ = 0.045`, `qw = 52`; it linearizes itself (cached in `LinModels_Jeremie.mat`) and saves `controller1_Jeremie.mat`. He also wrote the stress test `robust_test.m` (now shared in `_Testing/`).
 - **Leon** (`M3 Controller/Leon/`): LQR/observer design, the observer-error graph in the live test, `LQGI_run_Leon.m`, the optimizer `LGQI_optimize_Leon.m` and the controller `Leon/controller1.mat` (`Leon/controller1_Leon.mat` is numerically identical to William's controller 1).
-- **Test bench set** (`M3 Controller/TestBench_3011/`, 2026-11-29): the candidates for the session, see [Test bench set](#test-bench-set-2026-11-29-m3-controllertestbench_3011). The new designs in it were made with Claude (AI assistant) in William's session.
+- **Test bench set** (`M3 Controller/TestBench_3011/`, 2026-11-29): the candidates for the session, see [Test bench set](#test-bench-set-2026-11-29-m3-controllertestbench_3011). The new designs in it were made with Claude (AI assistant) in William's session. William's controllers of it are copied and renamed in `William/Controllers_3011/`.
 
 ---
 
@@ -68,8 +69,13 @@ IdleController/
 │   │   │                      live_test.m         the live window behind run_live.m
 │   │   │                      run_freq.m          EDIT AND RUN: frequency analysis of one or several controllers
 │   │   │                      freq_analysis.m     Bode, Nyquist, S/T and noise path of controller files · linplant.m (equilibrium + linear model)
-│   │   ├── TestBench_3011/    controller1-7.mat · SESSION_PLAN.md · build_testbench_set.m · lqgi_design.m · freq_figures/
+│   │   │                      rename_controllers.m   RUN: pick a folder of controller files; prints wc / KI / ignition / speed of every file and (with `doRename = true`) renames the files after them
+│   │   ├── TestBench_3011/    controller1-8.mat, controller16-18.mat · build_testbench_set.m · lqgi_design.m · freq_figures/ · photos/ (bench screens)
+│   │   │   ├── Too_high_crossover_frequency/ (controllers 1-8) · Low_crossover_frequency/ (9-13) · Separated_throttle_ignition/ (14-15)
+│   │   │   ├── results3011/   recordings of the session (ctrltest_0010-0014.mat), the controllers that were run, run_info.m, plot_results3011.m, plot_compare_full_runs.m, plot_testbench_session.m, plots/
+│   │   │   └── Overview/      overview_controllers.m, overview_table.csv, lib/ (fast MATLAB copy of the bench)
 │   │   ├── William/           personal folder
+│   │   │                      Controllers_3011/   copies of his bench controllers named cNN_du.._w.._th.._ig.._wc.._KI..
 │   │   │                      LQGI_run_William.m       design, robustness check, saves the controller file
 │   │   │                      controller1_William.mat · controller2_William.mat    competition-format files
 │   │   ├── Jeremie/           LQGI_run_Jeremie.m (design at 90 rad/s, −30 °CA)
@@ -104,7 +110,7 @@ Everything is run from MATLAB with the repository folder `00. Main` as the curre
 | 5 | **Stress test** | `robust_test('controller1_<Name>.mat')` (`quick=true` for 3 profiles) | 2-4 min | **0 stalls** in the table (stall = speed below 50 rad/s) and a low mean *J* |
 | 6 | **Look at it live** | set `ctrlFile` in `M3 Controller/_Testing/run_live.m`, press Run | as long as you like | speed follows the reference slider; after a load step the speed recovers without stalling; throttle trace is not too noisy |
 | 7 | **Frequency analysis** (study tool, recommended by the TA; not handed in) | `freq_analysis({'controller1_William.mat','controller1_<Name>.mat'})` or edit and run `_Testing/run_freq.m` | seconds | every operating point stable with μ ≥ 0.5; compare crossover, delay margin and the noise-to-throttle gain (see below) |
-| 8 | **Test bench, then submit** | session files: `TestBench_3011/` (see its `SESSION_PLAN.md`); afterwards copy the two chosen files to `controller1.mat` and `controller2.mat` | | choose the two from the bench results |
+| 8 | **Test bench, then submit** | session files: `TestBench_3011/`; afterwards copy the two chosen files to `controller1.mat` and `controller2.mat` | | choose the two from the bench results |
 
 Notes:
 - Several folders contain a file called `controller1.mat`. **Give the full path** when you test one.
@@ -430,7 +436,7 @@ The tables of the two sections above are the state of 2026-11-16 (William's firs
 | `controller7` | variant of `controller4` (`qobs` 1e-5 instead of 1e-6) | −15 | 712 | 885 | 2 | as 4; worse with 1.4 kW load |
 
 ¹ mean of `test_controller` seeds 1-5 (ignition limit −30). ² seeds 1-3 re-run, seeds 4-5 from Leon's optimizer log.
-Compare *J* only within one column. **Planned run order: 2 → 1 → 3 → 4 → 5** (`controller7` may replace `controller4`; decision open).
+Compare *J* only within one column. The session plan (run order, questions for the TA) is no longer kept in the repository; what was actually run is in the next section.
 
 **How controllers 1, 2 and 6 were designed.** Same LQGI as the manual (p. 33-36). The design model is the equilibrium linearization of `linplant.m`
 plus the linearized constant-power load in the speed equation. A computer search over design speed, `Δu_ζ,nom`, design load, `r₁`, `r₂`, `q_w`, `q_obs`
@@ -442,11 +448,48 @@ The stress cases were search targets, so passing them is **not independent evide
 **What was learned (simulation)**
 - **Large down-steps without load** (200 → 70, ignition limit −40, lowest speed): files 1: 62, 2: 57, 3: **33**, 4: 70, 5: **37**, 6: **38**, 7: 70. With ramps of 100 rad/s per second or slower, files 1-4 and 6 stay at 69 rad/s or higher.
 - **Load steps:** the lowest reference that survives one is 82-90 rad/s at 1.2 kW and 86-94 rad/s at 1.4 kW (files 1-4, 6 and 7; file 5 was not tested for this).
-- **Load power:** the median recorded load is 1.10-1.16 kW (peaks about 1.39 kW). With 1.4 kW several files drop below 50 rad/s on some random profiles (details in `SESSION_PLAN.md`).
+- **Load power:** the median recorded load is 1.10-1.16 kW (peaks about 1.39 kW). With 1.4 kW several files drop below 50 rad/s on some random profiles (simulation).
 - **Ignition limit:** between `Δu_ζ,nom` and −40 °CA, *J* of files 1-4 and 6 changes by less than 1 %. **Without any lower limit** they request −160 to −396 °CA for short phases, where the model is not valid.
 - **Crossover:** all files cross over above the manual's hint of 4 rad/s (5.6-8.7 rad/s). In a random search of 2500 designs, 15 met crossover ≤ 4 and μ ≥ 0.5; all of them stalled in at least 16 of 18 stress cases in simulation.
 - **Tuning for *J*:** most of *J* is throttle movement; the noise-weighted gain from speed noise to throttle predicts it well. Making only the observer of `controller4` slower (`controller7`) lowers *J* by about 21-24 %, at the price of lower margins against a heavier load and throttle lag.
 - A search that put robustness first found nothing more robust than `controller2`.
+
+### Test bench session 2026-11-30 (`M3 Controller/TestBench_3011/results3011/`)
+Five runs on the bench, recordings `ctrltest_0010` to `ctrltest_0014.mat` (field `meas`, 1 kHz, `du_ign` ≠ 0 for the first time), photos of the bench screens in `TestBench_3011/photos/`.
+
+**Which controller was in which run** is not in any log. It was reconstructed (`results3011/run_info.m`): each recorded `omega_e` and reference were passed through all 25 distinct controller files of the repository and compared with the recorded `du_ign`. The matching controller reproduces it with RMS 0.1-0.6 °CA, the next best is 3 to 50 times worse.
+
+| Run | Controller | `Δu_ζ,nom` [°CA] | ω_nom [rad/s] | Length | Result (from `plots/summary_results3011.csv`) |
+|---|:--:|---:|---:|---:|---|
+| `ctrltest_0010` | 9 | −15 | 120 | 19 s | constant reference 104.7 rad/s; **stalled** within 3 s of the load switching on at 10 s (speed below 50 rad/s at 13.2 s) |
+| `ctrltest_0011` | 2 | −27.75 | 79 | 120 s | full profile, lowest speed 62.7 rad/s, RMSE 10.0 rad/s |
+| `ctrltest_0012` | 8 | −30 | 90 | 16 s | constant reference 104.7 rad/s; **stalled** within 2 s of the load switching on at 10 s (speed below 50 rad/s at 11.8 s) |
+| `ctrltest_0013` | 12 | −16 | 120 | 120 s | full profile, lowest speed 50.9 rad/s, **slow tracking**, RMSE 18.9 rad/s |
+| `ctrltest_0014` | 3 | −30 | 90 | 120 s | full profile, lowest speed 59.2 rad/s, RMSE 10.4 rad/s, **oscillates** |
+
+**Label correction:** `results3011/Controller_Matrixvergleich.txt` and `Leon/controller_8_12_readout.m` (and the team chat) label run 0013 as controller 8 and run 0014 as controller 12. The data say 0013 = controller 12, 0014 = controller 3, and controller 8 belongs to run 0012. Not confirmed by a lab log. Runs 0011, 0013 and 0014 use the same reference profile (83.8-209.4 rad/s) and can be overlaid.
+
+**What the recordings show**
+- **Oscillation:** speed, throttle and ignition oscillate together at 1.4-1.85 Hz (9-12 rad/s). The ignition swings about 48-50 °CA peak to peak, nearly its whole −50…0 range, so it probably hits its limits (not checked how long). Measured (spectrum of the recording) in run 014 and run 013 (at 12-20 s with the load on, and at 70-90 s); also visible in run 011 in the overlay plot. The cause is not established; one possibility is that the real ignition-to-torque gain is higher than the model's (the ignition path was never validated before).
+- **Slow tracking of controller 12:** total loop crossover 3.9 rad/s and throttle K_I of only 0.0025, see the table below.
+- **Cost *J* of the recordings was not computed:** the recorded `u_alpha` is the measured throttle with sensor noise, so the integral of |du_α/dt| is dominated by noise (about 14000 for run 0011 against about 760 in simulation).
+
+**Controller numbers** (computed from the matrices with a Python port of `linplant.m` and `freq_analysis.m`; `wc` and `KI` reproduce `Overview/overview_table.csv` for controllers 1-4; recompute in MATLAB with `_Testing/rename_controllers.m`):
+
+| Controllers | total loop crossover `wc` [rad/s] | throttle `KI` [% per (rad/s) per s] | `Δu_ζ,nom` [°CA] | nominal speed [rad/s] |
+|---|---:|---:|---:|---:|
+| 1, 2, 4, 6, 7 (first set) | 6.8-8.7 | 0.021-0.081 | −27 to −29 (4 and 7: −15) | 70-87 |
+| 9-13 (`Low_crossover_frequency`) | 3.9-4.0 | 0.0014-0.0025 | −15 to −18 | 118-120 |
+| 14, 15 (`Separated_throttle_ignition`) | 3.7-3.8 | 0.004-0.007 | −27, −28 | 74-81 |
+| 16-18 | 3.4-3.5 | 0.004-0.008 | −30 | 103-112 |
+| 3 (run 014), from `overview_table.csv` | 9.36 | 0.034 | −30 | 90 |
+
+Definitions: `wc` = highest gain crossover of L = P·C over 70/100/140/200 rad/s and load 0 / 1200 W; `KI` = |C_throttle(jω)|·ω for ω → 0 in physical units. The throttle K_I of controllers 9-13 is 10 to 40 times lower than that of the first set (inferred explanation of the slow run 013). The oscillation of runs 011 and 014 (9-11 rad/s) lies close to or above the total crossover of those controllers (7.87 and 9.36 rad/s); inferred from two runs.
+
+**Files**
+- `William/Controllers_3011/`: copies of William's bench controllers (1, 2, 4, 6, 7, 9-18) named `c12_du16_w120_th1121_ig1043_wc3p9_KI0p0025.mat` (controller 12 with: `du` nominal ignition retard −16 °CA, `w` nominal speed 120 rad/s (`ISCS_Ty`), `th` throttle frequency 1121 rad/s and `ig` ignition frequency 1043 rad/s (controller alone, highest frequency with gain 1, normalized error → command), `wc` total loop crossover 3.9 rad/s, `KI` throttle integral gain 0.0025; decimal point written as `p`). The originals stay in `TestBench_3011/` because `overview_controllers.m`, `build_testbench_set.m` and `run_info.m` use those paths. `_Testing/rename_controllers.m` (shared, for any folder of controller files: a dialog asks for the folder, or set `folder` at the top) computes the numbers in MATLAB, writes `controller_overview.csv` into that folder and, with `doRename = true`, renames the files (default `false` = only look; needs `freq_analysis.m`). Controllers of teammates were not copied.
+- `results3011/plot_results3011.m`: one figure per run (speed, throttle, ignition, load) and `plots/summary_results3011.csv`. `plot_compare_full_runs.m`: runs 0011, 0013, 0014 overlaid. `plot_testbench_session.m`: speed against reference only. `run_info.m`: run-to-controller table.
+- `results3011/Controller_Matrixvergleich.*` carry the wrong run labels described above.
 
 ### Preliminary exercise (intake manifold, not in this repo)
 Done: `V_m = 0.00923 m³`, `λ_lω = 1.0379`, eigenvalues of A −2.474 and −4.093 1/s, validation RMSE ≈ 850 Pa. Its scripts (`Main`, `Parameters`, `ParID`, `Modelerror`, `Linearization`, `ParIdDemo/` with `fminsearch`) are the template for M2 and M3.
@@ -460,8 +503,11 @@ Done: `V_m = 0.00923 m³`, `λ_lω = 1.0379`, eigenvalues of A −2.474 and −4
 - [x] `robust_test` comparison and frequency analysis of the candidates (see section 7; `controller5` is not in the saved frequency figures).
 - [x] Frequency analysis scripts (`freq_analysis.m`, `run_freq.m`) and their check against the nonlinear model.
 - [x] Controller convention confirmed by class 9, slide 12: `u = ISCS_Tu·(C·x + D·e + 1)`, `e = ω_ref − ω`, throttle first, `Δu_ζ ≤ 0` clamp, no anti-windup shown.
-- [ ] **Bench session Nov 30:** ask the TA for the **lower limit of `Δu_ζ`** (class 9 slide 4 gives −40…−10 for the *nominal* value, slide 8 writes the range as `Δu_ζ,nom … 0`), whether there is stall protection, and whether the file names work. Bring a USB stick and get the recording of **every** run.
-- [ ] After the session: compute *J* from the recordings, compare the ranking with the simulation, compare the speed noise, and use the first data with `du_ign ≠ 0` to check the ignition path. Then choose the two controllers to submit.
+- [x] **Bench session Nov 30** done (5 runs, recordings in `TestBench_3011/results3011/`, see section 7).
+- [ ] Open from the session: the TA's answers are not written down in the repo. Still unknown: the **lower limit of `Δu_ζ`** on the ECU (class 9 slide 4 gives −40…−10 for the *nominal* value, slide 8 writes the range as `Δu_ζ,nom … 0`), whether there is stall protection, and whether the file names `controller1.mat` … work as they are.
+- [ ] After the session: compute *J* from the recordings (needs a filtered or commanded throttle, the measured `u_alpha` is too noisy), compare the ranking with the simulation, compare the speed noise, and use the first data with `du_ign ≠ 0` to check the ignition path (is its gain higher than the model's, which would explain the oscillation?). Then choose the two controllers to submit.
+- [ ] Correct the run labels in `results3011/Controller_Matrixvergleich.*`, `Leon/controller_8_12_readout.m` and the team's notes (013 = controller 12, 014 = controller 3), and confirm them with the lab log if there is one.
+- [ ] Run `_Testing/rename_controllers.m` once in MATLAB and compare its `wc` / `KI` with the numbers above.
 - [ ] Decide whether `controller7` replaces `controller4` in the run set.
 - [ ] Load steps at references below about 85-90 rad/s still stall the model; check how the real engine behaves there (no recording has a load step below 129 rad/s).
 - [ ] Large sudden down-steps of the reference: possible improvement by anti-windup is not available in the competition format (linear 12-state controller).
