@@ -13,7 +13,7 @@ here = fileparts(mfilename('fullpath'));   m3 = fileparts(here);   main0 = filep
 pd = fullfile(main0, {'M1 Model','M2 Identification','M3 Controller','M4 Competition'});
 pd = [pd, fullfile(pd,'functions'), fullfile(pd,'models'), fullfile(pd,'_Models'), fullfile(pd,'_Testing')];
 addpath(strjoin(pd(isfolder(pd)), pathsep), here);
-m = getMain();   S = load('LinModels_bench.mat');
+m = getMain();   S = load(fullfile(fileparts(mfilename('fullpath')), 'LinModels_bench_jeremie.mat'));
 files = {'studentId_0002','studentId_0003','dynamic_0002','dynamic_0003'};
 mdl = 'Engine_Plant';   load_system(mdl);
 T = table();

@@ -24,7 +24,7 @@ arguments
     opt.loads    (1,:) double = [0 1150]
     opt.kz_scale (1,1) double = 1.6       % k_zeta factor of the DYNAMIC ignition gain (oscillations of 30.11)
     opt.kz_static (1,1) double = 1        % k_zeta factor of the operating point (static means of 30.11, step 2h)
-    opt.vm_scale (1,1) double = 0.67
+    opt.vm_scale (1,1) double = 0.7723    % Vm = 5.8e-3 m^3 (William's value from 30.11; 06.12: equal to x0.67 in closed loop, 1-3 % better open loop)
     opt.xd_meas  (1,1) double = 0         % s, extra measurement delay (none: the controller runs every ms)
     opt.nrev_ign (1,1) double = 1         % crank revolutions of extra IGNITION delay (step 2g, measured plant response)
     opt.plot     (1,1) logical = true
@@ -37,7 +37,7 @@ addpath(strjoin(pd(isfolder(pd)), pathsep), here);
 files = string(files);
 
 m   = getMain();
-S   = load('LinModels_bench.mat');
+S   = load(fullfile(fileparts(mfilename('fullpath')), 'LinModels_bench_jeremie.mat'));
 idn = S.ident;   idn.Vm = idn.Vm*opt.vm_scale;
 cst = m.constants;   cst.k_zeta = cst.k_zeta*opt.kz_scale;
 cacheFile = fullfile(here, 'LinModels_cal_Jeremie.mat');
@@ -80,8 +80,12 @@ for f = files
             if isempty(i180), w180 = NaN; g180 = NaN;
             else, [g180, j] = max(abs(L(i180)));   w180 = w(i180(j)); end
             wca = lastCross(w, La);   wcz = lastCross(w, Lz);
-            T = [T; table(string(nm), Lm.omega_e_nom, P, stab, mu, wc, 1e3*dm, w180, g180, wca, wcz, ...
-                 'VariableNames', {'file','omega','load_W','stable','mu','w_c','delay_margin_ms','w180','gain_at_w180','w_c_throttle','w_c_ignition'})]; %#ok<AGROW>
+            % share of the ignition in the loop gain at the loop crossover (>= 0.5: the ignition does the fast work)
+            if isnan(wc), shz = NaN; else, [~, ic] = min(abs(w - wc));   shz = abs(Lz(ic))/(abs(Lz(ic)) + abs(La(ic))); end
+            % same share at twice the crossover (short times: the ignition must act first)
+            if isnan(wc), sh2 = NaN; else, [~, ic] = min(abs(w - 2*wc));   sh2 = abs(Lz(ic))/(abs(Lz(ic)) + abs(La(ic))); end
+            T = [T; table(string(nm), Lm.omega_e_nom, P, stab, mu, wc, 1e3*dm, w180, g180, wca, wcz, shz, sh2, ...
+                 'VariableNames', {'file','omega','load_W','stable','mu','w_c','delay_margin_ms','w180','gain_at_w180','w_c_throttle','w_c_ignition','ign_share_wc','ign_share_2wc'})]; %#ok<AGROW>
             if opt.plot && P == 0
                 subplot(2,2,1);  loglog(w, abs(L));  hold on;  subplot(2,2,3);  semilogx(w, rad2deg(unwrap(angle(L))));  hold on;
                 leg(end+1) = sprintf('%.0f rad/s', Lm.omega_e_nom); %#ok<AGROW>
@@ -121,14 +125,14 @@ for f = files
         for P2 = {PA, PB}
             Pm = P2{1};
             Lmeas = Pm(1)*c.ISCS_Tu(1,1)*Cz(1)/c.ISCS_Ty + Pm(2)*c.ISCS_Tu(2,2)*Cz(2)/c.ISCS_Ty;
-            T = [T; table(string(nm), NaN, -1, true, abs(1+Lmeas), NaN, NaN, w0, abs(Lmeas), NaN, NaN, ...
+            T = [T; table(string(nm), NaN, -1, true, abs(1+Lmeas), NaN, NaN, w0, abs(Lmeas), NaN, NaN, NaN, NaN, ...
                  'VariableNames', T.Properties.VariableNames)]; %#ok<AGROW>
         end
     end
 end
 if ~opt.quiet
 disp(T);
-fprintf('Requirements: stable everywhere, mu >= 0.5, delay margin >= 60 ms, w_c <= 4 rad/s, w_c_throttle clearly below w_c_ignition.\n');
+fprintf('Requirements (06.12 evening): stable everywhere, mu >= 0.5, delay margin >= 60 ms, w_c <= 4 rad/s, throttle loop crossover 2-3 rad/s, ignition share of |L| at 2*w_c >= 0.7, plus load step test (search_v2).\n');
 fprintf('Model: k_zeta x%g dynamic (x%g static), Vm x%g, measurement delay = one revolution + %.0f ms, ignition delay + %g revolution(s).\n', opt.kz_scale, opt.kz_static, opt.vm_scale, 1e3*opt.xd_meas, opt.nrev_ign);
 fprintf('Rows with load_W = -1: plant MEASURED on the bench (30.11), two hypotheses per frequency (A: throttle path = model; B: free fit),\n  at w0 = w180 column: mu = |1+L| (need >= 0.7 for both), gain_at_w180 = |L|.\n');
 end

@@ -16,7 +16,7 @@ if ~isempty(LM)
     if ~isempty(hit), L = dynScale(LM(hit), kz_dyn); return, end
 end
 fprintf('linearizing at %g rad/s, %g degCA (k_zeta x%g, Vm x%g) ...\n', ws, du, kz_scale, vm_scale);
-m = getMain();   S = load('LinModels_bench.mat');
+m = getMain();   S = load(fullfile(fileparts(mfilename('fullpath')), 'LinModels_bench_jeremie.mat'));
 idn = S.ident;   idn.Vm = idn.Vm*vm_scale;   cst = m.constants;   cst.k_zeta = cst.k_zeta*kz_scale;
 assignin('base', 'constants', cst);   assignin('base', 'limits', m.limits);   assignin('base', 'data', m.data);
 data = m.data;

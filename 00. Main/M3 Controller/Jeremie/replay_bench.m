@@ -49,7 +49,7 @@ segs = [1 9.5; 11 19.5; 21 29.5; 71 89.5; 111 119.5];
 segName = ["105 no load","105 load","105 no load (b)","84","125"];
 
 m = getMain();
-S = load('LinModels_bench.mat');   M = S.M;
+S = load(fullfile(fileparts(mfilename('fullpath')), 'LinModels_bench_jeremie.mat'));   M = S.M;
 q  = load(fullfile(fileparts(which('main')), '..', '..', 'ISCSData', 'studentId_0002.mat')).meas;
 wq = q.omega_e.signals.values(:);
 
