@@ -43,6 +43,8 @@ function R = freq_analysis(files, opt)
 %       plots                     see above, "none" for tables only
 %       export ""                 folder: save every figure there as PNG
 %       nscale 1                  noise scale of "J_act lin"
+%       sensor true               include the bench speed sensor (one revolution, linplant L.sysSens) and the bench's 1-sample
+%                                 delay in the loop, as in Bench_ISCS.slx. false = old analysis (plant only)
 arguments
     files
     opt.speeds (1,:) double = [70 100 140 200]
@@ -53,6 +55,7 @@ arguments
     opt.plots  (1,:) string = ["controller","loop","nyquist","sens","noise","compare"]
     opt.export (1,1) string = ""
     opt.nscale (1,1) double = 1
+    opt.sensor (1,1) logical = true
 end
 files = cellstr(files);   nF = numel(files);
 here = fileparts(mfilename('fullpath'));
@@ -74,12 +77,12 @@ for f = 1:nF
     for sp = opt.speeds
         for P = opt.loads
             n = n + 1;
-            K(n) = loopCase(E, Cz, R(f).Cth, R(f).Cig, c.ISCS_Tu(2,2), sp, P, w, Ts); %#ok<AGROW>
+            K(n) = loopCase(E, Cz, R(f).Cth, R(f).Cig, c.ISCS_Tu(2,2), sp, P, w, Ts, opt.sensor); %#ok<AGROW>
         end
     end
     R(f).cases = K;
-    R(f).cmp = loopCase(E, Cz, R(f).Cth, R(f).Cig, c.ISCS_Tu(2,2), opt.speed, opt.load, w, Ts);
-    R(f).Jact_lin = noiseCost(E, Cz, c, Ts, opt.nscale);
+    R(f).cmp = loopCase(E, Cz, R(f).Cth, R(f).Cig, c.ISCS_Tu(2,2), opt.speed, opt.load, w, Ts, opt.sensor);
+    R(f).Jact_lin = noiseCost(E, Cz, c, Ts, opt.nscale, opt.sensor);
 
     fprintf('\n=== %s   (nominal %.0f rad/s, delta_u %g degCA, u_alpha %.2f %%)\n', name, c.ISCS_Ty, c.ISCS_Tu(2,2), c.ISCS_Tu(1,1));
     fprintf('  speed  load  P_unst stable     mu  max|S|  max|T|   PM[deg]   DM[ms]    GM+    GM-   wc[rad/s]\n');
@@ -124,9 +127,9 @@ if nargout == 0, clear R, end
 end
 
 % =====================================================================================================================
-function k = loopCase(E, Cz, Cth, Cig, du, sp, P, w, Ts)
+function k = loopCase(E, Cz, Cth, Cig, du, sp, P, w, Ts, sensor)
 L0 = linplant(E.ident, E.k, E.amb, sp, du, P);
-Pd = c2d(L0.sys, Ts, 'zoh');                       % exact for the zero-order hold of the ECU
+Pd = measPlant(L0, Ts, sensor);
 Lz = Pd*Cz;
 cl = feedback(Lz, 1);
 G  = freqresp(Pd, w);
@@ -143,10 +146,17 @@ gm  = am.GainMargin(:);   k.GMup = min([gm(gm > 1); Inf]);   k.GMdown = max([gm(
 i = find(abs(Lw) >= 1, 1, 'last');   k.wc = NaN;   if ~isempty(i), k.wc = w(i); end
 end
 
-function J = noiseCost(E, Cz, c, Ts, nscale)
+function Pd = measPlant(L0, Ts, sensor)
+% plant from actuator commands to the speed the controller receives (zero-order hold of the ECU is exact)
+if sensor, Pd = c2d(L0.sysSens, Ts, 'zoh')*tf(1, [1 0], Ts);   % + sensor and the bench's one-sample delay
+else,      Pd = c2d(L0.sys, Ts, 'zoh');
+end
+end
+
+function J = noiseCost(E, Cz, c, Ts, nscale, sensor)
 % throttle activity caused by the recorded noise alone, linear closed loop at 140 rad/s without load
 L0 = linplant(E.ident, E.k, E.amb, 140, c.ISCS_Tu(2,2), 0);
-CS = feedback(Cz, c2d(L0.sys, Ts, 'zoh'));         % noise -> [u_alpha; delta_u] (sign irrelevant for sum|diff|)
+CS = feedback(Cz, measPlant(L0, Ts, sensor));         % noise -> [u_alpha; delta_u] (sign irrelevant for sum|diff|)
 n  = nscale*E.noise(1:104001);
 u  = lsim(CS, n, (0:numel(n)-1)'*Ts);
 J  = sum(abs(diff(u(:,1))));

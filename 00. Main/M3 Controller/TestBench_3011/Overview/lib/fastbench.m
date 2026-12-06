@@ -31,6 +31,7 @@ for i = 1:nC
     pm(ic==i) = L0.pm;  Q(ic==i) = L0.Q;
 end
 om = Ty;  x = zeros(12,1,M);
+omS = om;  ang = zeros(1,M);  tacc = zeros(1,M);              % speed sensor: mean of the last revolution, held
 NB = 400;  Qb = repmat(Q,NB,1);  Zb = repmat(dun,NB,1);           % delay buffers
 NL = 25;   Yb = repmat(uan,NL,1);  ulag = uan;
 uprev = [uan; dun];  ua_old = uan;
@@ -40,7 +41,7 @@ col = (0:M-1)*NB;  colL = (0:M-1)*NL;
 Av = A;  Bv = reshape(B,12,1,M);
 for n = 1:N
     wr = WR(n,is);
-    e = (wr - (om + NZ(n,is)))./Ty;
+    e = (wr - (omS + NZ(n,is)))./Ty;                         % noise after the sensor, as in Bench_ISCS.slx
     y = reshape(pagemtimes(Cc, x),2,M) + D.*e;
     x = pagemtimes(Av, x) + Bv.*reshape(e,1,1,M);
     % one sample delay -> denormalize -> limits
@@ -74,6 +75,8 @@ for n = 1:N
     pm = pm + Ts*k.R*amb.theta_m./Vm.*(ma-mb);
     om = om + Ts*(Te-Tl)./Th;
     om = max(om,5);  pm = min(max(pm,3e3),amb.p_a);          % keep stalled runs finite
+    ang = ang + om*Ts;  tacc = tacc + Ts;  up = ang >= 2*pi;
+    omS(up) = ang(up)./tacc(up);  ang(up) = 0;  tacc(up) = 0;
 end
 sh = @(v) reshape(v,nC,nS);
 R.Jtr = sh(Jtr);  R.Jact = sh(Jact);  R.J = R.Jtr + R.Jact;  R.wmin = sh(wmin);  R.tstall = sh(tstall);

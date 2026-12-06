@@ -1,6 +1,8 @@
 function L = linplant(id, k, amb, w, du, Pload)
 % Equilibrium and linearization of the engine at speed w [rad/s], ignition du [degCA], constant-power load Pload [W].
-% L.sys: physical units, inputs [u_alpha %, du degCA], output omega [rad/s]; 4th order Pade delays (10 states).
+% L.sys: physical units, inputs [u_alpha %, du degCA], output omega [rad/s]; 4th order Pade delays (10 states). Design model.
+% L.sens: bench speed sensor (mean over one revolution, held until the next): ((1-e^(-sT))/(sT))^2, T = 2*pi/w, Pade 4 (8 states).
+% L.sysSens = L.sens*L.sys: plant as the controller sees it (18 states). Use it for analysis, not for the 12-state design.
 fr = 1/(1+1/(k.lambda*k.sigma0));
 lp = @(pm) (k.Vc+k.Vd)/k.Vd - k.Vc/k.Vd*(amb.p_e./pm).^(1/k.kappa);
 mbf = @(pm,w) 0.5*pm./(k.R*amb.theta_m).*lp(pm).*(id.gamma0+id.gamma1*w)*k.Vd.*w/(2*pi)*fr;
@@ -30,5 +32,8 @@ A = [ (t_w + t_Q*D1*dQ_dw)/J, (t_p + t_Q*D1*dQ_dp)/J, t_Q*C1/J, t_d*C2/J;
       zeros(4,1), zeros(4,1), zeros(4), A2 ];
 B = [0, t_d*D2/J; b_pu, 0; zeros(4,2); zeros(4,1), B2];
 C = [1 zeros(1,9)];
-L.sys = ss(A,B,C,[0 0]);  L.w = w;  L.du = du;  L.P = Pload;  L.pm = pm;  L.u_alpha = ua;  L.Q = Q;
+L.sys = ss(A,B,C,[0 0]);
+T = 2*pi/w;   [n3,d3] = pade(T,4);   p3 = d3 - n3;            % 1 - e^(-sT) has a zero at s = 0: divide by s exactly
+avg = tf(p3(1:end-1)/T, d3);   L.sens = ss(avg*avg);   L.sysSens = L.sens*L.sys;
+L.w = w;  L.du = du;  L.P = Pload;  L.pm = pm;  L.u_alpha = ua;  L.Q = Q;
 end
