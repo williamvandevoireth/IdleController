@@ -3,7 +3,7 @@ function [f,R] = score(c,Sc)
 nv = size(Sc.var,1); np = numel(Sc.prof); R.J = zeros(nv,np); R.wmin = R.J; R.Ja = R.J;
 for v = 1:nv
   for p = 1:np
-    S = runsim(c,Sc.var(v,:),Sc.G,Sc.prof(p),Sc.noise{p},Sc.ign{p});
+    S = runsim(c,Sc.var(v,:),Sc.G,Sc.prof(p),Sc.noise{p},Sc.ign{p},Sc.tq{p});
     R.J(v,p) = S.J; R.wmin(v,p) = S.wmin; R.Ja(v,p) = S.Ja;
     if v == 1 && S.wmin < 50, f = 1e5 - S.wmin; R.J(:) = NaN; return, end
   end

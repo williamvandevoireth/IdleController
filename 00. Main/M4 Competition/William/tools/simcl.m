@@ -1,4 +1,4 @@
-function [w,um,ud] = simcl(Ad,Bd,Cd,Dd,Tu,Ty,par,k,id,ref,Pl,amb,noise,ignnoise) %#codegen
+function [w,um,ud] = simcl(Ad,Bd,Cd,Dd,Tu,Ty,par,k,id,ref,Pl,amb,noise,ignnoise,tqn)
 %SIMCL  Closed-loop nonlinear engine + ECU, 1 ms. par = [beta0 etaScale loadFactor kzScale Theta Vm nrevIgn fricSlope]
 %  ref [rad/s], Pl [W, 0 when off], amb = [theta_a p_a theta_m p_e], noise = speed noise, ignnoise = combustion scatter [degCA]
 dt = 1e-3; N = numel(ref); Npre = 8000; NB = 1024;
@@ -37,6 +37,7 @@ for j = 1-Npre : N
     ez = 1 - kz*dud^2;
     Te = es*(e0+e1*v)*ez*Hl*Qb(iq)/s0 - (beta0 + fs*(v-120)) - (pe-pm)*Vd/(4*pi);
     Tl = lf*Pl(i)/(v*etag); if j < 1, Tl = 0; end
+    Tl = Tl + tqn(i);
     v = v + dt*(Te - Tl)/Th; v = min(500, max(20, v));
     pm = pm + dt*R*thM/Vm*(ma - mb); pm = min(pa, max(5e3, pm));
     if j >= 1, w(j) = v; um(j) = ucmd(1); ud(j) = du; end
