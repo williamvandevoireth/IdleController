@@ -1,40 +1,38 @@
 function T = lin_check(c, E, opt)
-%LIN_CHECK  Linear stability and margins of a controller on the calibrated bench loop, over speeds and loads.
-%   Loop: bench-identified plant (linplant, kz dynamic scale opt.kz), bench speed sensor (mean over one revolution, held), extra ignition
-%   delay of opt.nrev crank revolutions (4th-order Pade), bench one-sample delay; controller = DISCRETE matrices (what runs on the ECU).
-%   T: one row per case: speed, load, kz, stable, mu = min|1+L|, wc = last 0 dB crossing of L, wc_th, wc_ig = crossings of each path.
+%LIN_CHECK  Linear stability and margins of a controller on the calibrated bench loop, over model variants, speeds and loads.
+%   Loop: linplant (analytic linearization) with Theta_e and k_zeta of each variant, bench speed sensor (mean over one revolution,
+%   held), extra ignition delay of nrev crank revolutions (4th-order Pade), bench one-sample delay; controller = DISCRETE matrices.
+%   opt.variants: rows [Theta_e  kz_factor  nrev]. Default: Jeremie's calibrated model (0.1848, 1.6, 1) and three neighbours that fit
+%   the 30.11 bench about as well (kz 2.0; 2 revolutions; Theta 0.1171 with kz 1, which fits closed loop but not open loop).
+%   T: one row per case: theta, kz, nrev, speed, load, stable, mu = min|1+L|, wc = last 0 dB crossing of L, wc_th, wc_ig.
 arguments
     c struct
     E struct
-    opt.speeds (1,:) double = [70 100 140 200]
+    opt.speeds (1,:) double = [80 105 140 200]
     opt.loads  (1,:) double = [0 1200]
-    opt.kz     (1,:) double = 1
-    opt.nrev   (1,1) double = 1
+    opt.variants (:,3) double = [0.1848 1.6 1; 0.1848 2.0 1; 0.1848 1.6 2; 0.1171 1 1]
 end
-Ts = E.Ts;   w = logspace(-2, 3, 1500);
+Ts = E.Ts;   w = logspace(-2, 3, 1200);
 Cz = ss(c.ISCS_Ad, c.ISCS_Bd, c.ISCS_Tu*c.ISCS_Cd/c.ISCS_Ty, c.ISCS_Tu*c.ISCS_Dd/c.ISCS_Ty, Ts);
 du = c.ISCS_Tu(2,2);
-rows = [];
-for kz = opt.kz
+rows = zeros(0, 10);
+for v = 1:size(opt.variants,1)
+  id = E.ident;  id.Theta_e = opt.variants(v,1);   k = E.k;  k.k_zeta = k.k_zeta*opt.variants(v,2);   nrev = opt.variants(v,3);
   for ws = opt.speeds
     for P = opt.loads
-        L0  = linplant(E.ident, E.k, E.amb, ws, du, P);
-        sys = L0.sys;   sys.B(:,2) = sys.B(:,2)*kz;
-        Pc  = L0.sens*sys;
-        if opt.nrev > 0, [nn,dd] = pade(opt.nrev*2*pi/ws, 4);  Pc = Pc*blkdiag(1, tf(nn,dd)); end
-        Pd = c2d(Pc, Ts, 'zoh');   Pd.InputDelay = [1; 1];   Pd = absorbDelay(Pd);
+        L0  = linplant(id, k, E.amb, ws, du, P);
+        Pc  = L0.sens*L0.sys;
+        if nrev > 0, [nn,dd] = pade(nrev*2*pi/ws, 4);  Pc = Pc*blkdiag(1, tf(nn,dd)); end
+        Pd = c2d(ss(Pc), Ts, 'zoh');   Pd.InputDelay = [1; 1];   Pd = absorbDelay(Pd);
         Lz = Pd*Cz;
         st = isstable(feedback(Lz, 1));
-        Lw = squeeze(freqresp(Lz, w)).';
-        G  = squeeze(freqresp(Pd, w));           % 2 x Nw
-        Cf = squeeze(freqresp(Cz, w));           % 2 x Nw
-        Lth = G(1,:).*Cf(1,:);   Lig = G(2,:).*Cf(2,:);
-        lc = @(x) lastCross(w, x);
-        rows = [rows; ws P kz st min(abs(1+Lw)) lc(Lw) lc(Lth) lc(Lig)]; %#ok<AGROW>
+        G  = squeeze(freqresp(Pd, w));  Cf = squeeze(freqresp(Cz, w));
+        Lw = sum(G.*Cf, 1);   Lth = G(1,:).*Cf(1,:);   Lig = G(2,:).*Cf(2,:);
+        rows(end+1,:) = [opt.variants(v,:) ws P st min(abs(1+Lw)) lastCross(w,Lw) lastCross(w,Lth) lastCross(w,Lig)]; %#ok<AGROW>
     end
   end
 end
-T = array2table(rows, 'VariableNames', {'speed','load','kz','stable','mu','wc','wc_th','wc_ig'});
+T = array2table(rows, 'VariableNames', {'theta','kz','nrev','speed','load','stable','mu','wc','wc_th','wc_ig'});
 end
 
 function wc = lastCross(w, L)
