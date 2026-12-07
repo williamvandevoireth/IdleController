@@ -11,8 +11,8 @@
 % B and C contain random scatter: tables and the summary figure average over the seeds below.  Does not modify any model or controller file.
 
 detailFigures = false;
-here = fileparts(mfilename('fullpath'));  m3 = fileparts(here);
-addpath(fullfile(m3,'William'));  E = ctrl_env();  bdclose('all');
+here = fileparts(mfilename('fullpath'));  m3 = fileparts(fileparts(here));
+addpath(fullfile(m3,'William','tools_1206'));  E = ctrl_env();  bdclose('all');
 seeds = [1 2 3];
 runs  = [10 11 12 13 14];  ctrlList = [9 2 8 12 3];  nm = ["c9","c2","c8","c12","c3"];     % controller numbers of results3011 (run 10: c9, 11: c2, 12: c8, 13: c12, 14: c3)
 

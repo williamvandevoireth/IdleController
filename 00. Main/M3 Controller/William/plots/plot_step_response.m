@@ -7,12 +7,12 @@
 % no stall: a linear model cannot show those. If the closed loop is unstable the response diverges; the title says so.
 % Saves one PNG per operating point next to this script. Does not modify any model or controller file.
 
-here = fileparts(mfilename('fullpath'));  m3 = fileparts(here);  base = fileparts(m3);
+here = fileparts(mfilename('fullpath'));  m3 = fileparts(fileparts(here));  base = fileparts(m3);
 pd = fullfile(base, {'M1 Model','M2 Identification','M3 Controller','M4 Competition'});
 pd = [pd, fullfile(pd,'functions'), fullfile(pd,'models'), fullfile(pd,'_Models'), fullfile(pd,'_Testing')];
 addpath(strjoin(pd(isfolder(pd)), pathsep));
 main                                                     % loads constants; it CLEARS the workspace, so everything below is set after it
-here = fileparts(mfilename('fullpath'));  m3 = fileparts(here);
+here = fileparts(mfilename('fullpath'));  m3 = fileparts(fileparts(here));
 
 %% ---- settings ----
 ctrlFile = fullfile(m3, 'Best candidates', 'controller1_Leon_Jeremie.mat');

@@ -2,7 +2,7 @@
 % Reads only overview_1206.csv (no simulation). Writes figures/00_table.png.
 
 here = fileparts(mfilename('fullpath'));
-out  = fullfile(here, 'Controllers_1206');   fig = fullfile(out, 'figures');
+out  = fullfile(here, '..', 'controllers', 'Controllers_1206');   fig = fullfile(out, 'figures');
 if ~isfolder(fig), mkdir(fig); end
 OV = readtable(fullfile(out, 'overview_1206.csv'), 'TextType', 'string');
 n  = height(OV);

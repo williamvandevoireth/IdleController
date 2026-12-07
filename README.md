@@ -9,9 +9,15 @@
 | **Tools** | MATLAB / Simulink R2026b (Control System Toolbox for `lqr`, `c2d`, `margin`) |
 | **Team** | 3 to 5 people; the exercise gives up to 0.25 grade points, the grade itself is a 30 min oral exam that also covers the exercise |
 | **Manual** | `2026_ExerciseInstructionsManual.pdf` (not in this repo). Page numbers below are the printed ones |
-| **State** | **2026-12-06** — see [Status](#1-status) |
+| **State** | **2026-12-07** — second bench session done; competition files in `00. Main/M4 Competition/William/` |
 
 > [!IMPORTANT]
+> **Competition: send `controller1.mat` + `controller2.mat` (zip) to jwuethrich@ethz.ch by Fri 2026-12-11 08:00.**
+> Second bench session (07.12, runs 0070-0074, `M3 Controller/Testbench_0712/`): no stall; best J 222 (c16W).
+> Analysis, calibrated model, the two proposed files and the plan: [`00. Main/M4 Competition/William/README.md`](00.%20Main/M4%20Competition/William/README.md).
+> William's M3 folder was reorganised (`controllers/`, `tools_1206/`, `plots/`, `notes/`); older paths below that point into `William/` have moved there.
+
+> [!NOTE]
 > **First test bench session done (Mon 2026-11-30): five runs, two of them stalled.** What was run, the recordings and the plots are in
 > [Test bench session 2026-11-30](#test-bench-session-2026-11-30-m3-controllertestbench_3011results3011) (section 7). Short version: controllers 9 and 8 stalled when the load
 > switched on (runs 010 and 012); controllers 2, 12 and 3 survived the full profile (runs 011, 013, 014), but 12 tracks slowly and 3 and 2 oscillate at about 9-11 rad/s.
@@ -43,7 +49,7 @@
 - **William** (`M3 Controller/William/`): `LQGI_run_William.m`, two controller files.
 - **Jeremie** (`M3 Controller/Jeremie/`): `LQGI_run_Jeremie.m` designs at 90 rad/s with `Δu_ζ,nom = −30 °CA` (the ignition does the fast work, the throttle stays calm), `qobs = 2e-3`, `r₁ = 0.045`, `qw = 52`; it linearizes itself (cached in `LinModels_Jeremie.mat`) and saves `controller1_Jeremie.mat`. He also wrote the stress test `robust_test.m` (now shared in `_Testing/`).
 - **Leon** (`M3 Controller/Leon/`): LQR/observer design, the observer-error graph in the live test, `LQGI_run_Leon.m`, the optimizer `LGQI_optimize_Leon.m` and the controller `Leon/controller1.mat` (`Leon/controller1_Leon.mat` is numerically identical to William's controller 1).
-- **Test bench set** (`M3 Controller/TestBench_3011/`, 2026-11-29): the candidates for the session, see [Test bench set](#test-bench-set-2026-11-29-m3-controllertestbench_3011). The new designs in it were made with Claude (AI assistant) in William's session. William's controllers of it are copied and renamed in `William/Controllers_3011/`.
+- **Test bench set** (`M3 Controller/TestBench_3011/`, 2026-11-29): the candidates for the session, see [Test bench set](#test-bench-set-2026-11-29-m3-controllertestbench_3011). The new designs in it were made with Claude (AI assistant) in William's session. William's controllers of it are copied and renamed in `William/controllers/Controllers_3011/`.
 
 ---
 
@@ -487,7 +493,7 @@ Five runs on the bench, recordings `ctrltest_0010` to `ctrltest_0014.mat` (field
 Definitions: `wc` = highest gain crossover of L = P·C over 70/100/140/200 rad/s and load 0 / 1200 W; `KI` = |C_throttle(jω)|·ω for ω → 0 in physical units. The throttle K_I of controllers 9-13 is 10 to 40 times lower than that of the first set (inferred explanation of the slow run 013). The oscillation of runs 011 and 014 (9-11 rad/s) lies close to or above the total crossover of those controllers (7.87 and 9.36 rad/s); inferred from two runs.
 
 **Files**
-- `William/Controllers_3011/`: copies of William's bench controllers (1, 2, 4, 6, 7, 9-18) named `c12_du16_w120_th1121_ig1043_wc3p9_KI0p0025.mat` (controller 12 with: `du` nominal ignition retard −16 °CA, `w` nominal speed 120 rad/s (`ISCS_Ty`), `th` throttle frequency 1121 rad/s and `ig` ignition frequency 1043 rad/s (controller alone, highest frequency with gain 1, normalized error → command), `wc` total loop crossover 3.9 rad/s, `KI` throttle integral gain 0.0025; decimal point written as `p`). The originals stay in `TestBench_3011/` because `overview_controllers.m`, `build_testbench_set.m` and `run_info.m` use those paths. `_Testing/rename_controllers.m` (shared, for any folder of controller files: a dialog asks for the folder, or set `folder` at the top) computes the numbers in MATLAB, writes `controller_overview.csv` into that folder and, with `doRename = true`, renames the files (default `false` = only look; needs `freq_analysis.m`). Controllers of teammates were not copied.
+- `William/controllers/Controllers_3011/`: copies of William's bench controllers (1, 2, 4, 6, 7, 9-18) named `c12_du16_w120_th1121_ig1043_wc3p9_KI0p0025.mat` (controller 12 with: `du` nominal ignition retard −16 °CA, `w` nominal speed 120 rad/s (`ISCS_Ty`), `th` throttle frequency 1121 rad/s and `ig` ignition frequency 1043 rad/s (controller alone, highest frequency with gain 1, normalized error → command), `wc` total loop crossover 3.9 rad/s, `KI` throttle integral gain 0.0025; decimal point written as `p`). The originals stay in `TestBench_3011/` because `overview_controllers.m`, `build_testbench_set.m` and `run_info.m` use those paths. `_Testing/rename_controllers.m` (shared, for any folder of controller files: a dialog asks for the folder, or set `folder` at the top) computes the numbers in MATLAB, writes `controller_overview.csv` into that folder and, with `doRename = true`, renames the files (default `false` = only look; needs `freq_analysis.m`). Controllers of teammates were not copied.
 - `results3011/plot_results3011.m`: one figure per run (speed, throttle, ignition, load) and `plots/summary_results3011.csv`. `plot_compare_full_runs.m`: runs 0011, 0013, 0014 overlaid. `plot_testbench_session.m`: speed against reference only. `run_info.m`: run-to-controller table.
 - `results3011/Controller_Matrixvergleich.*` carry the wrong run labels described above.
 

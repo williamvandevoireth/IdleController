@@ -4,7 +4,7 @@ function T = final_compare(E, idx)
 %   idx = which controllers (1..20) to run now (results are appended to final_compare_1207.mat, so it can be run in parts).
 %   Columns: J, osc (rms oscillation around the 1 s mean), rmse (tracking), wmin, number of stalled profiles (of 10), per variant.
 if nargin < 2, idx = 1:20; end
-d1 = dir(fullfile(E.here, 'Controllers_1206', 'c*.mat'));   d2 = dir(fullfile(E.here, 'Controllers_1207', 'c*.mat'));
+d1 = dir(fullfile(E.here, '..', 'controllers', 'Controllers_1206', 'c*.mat'));   d2 = dir(fullfile(E.here, '..', 'controllers', 'Controllers_1207', 'c*.mat'));
 d = [d1; d2];   [~, o] = sort({d.name});   d = d(o);
 mf = fullfile(E.here, 'final_compare_1207.mat');   if isfile(mf), T = load(mf).T; else, T = table(); end
 seeds = 2001:2010;   var = {'A', 1, 1.6; 'B', 2, 1.6; 'K', 1, 2.0};

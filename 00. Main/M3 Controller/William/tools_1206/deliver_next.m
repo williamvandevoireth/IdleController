@@ -13,7 +13,7 @@ arguments
     opt.target (1,1) double = 10
     opt.win (1,4) double = [0 1000 -100 100]      % only candidates with w_design in [w1 w2] and du_nom in [du1 du2]
 end
-out = fullfile(E.here, 'Controllers_1207');   if ~isfolder(out), mkdir(out); end
+out = fullfile(E.here, '..', 'controllers', 'Controllers_1207');   if ~isfolder(out), mkdir(out); end
 mf = fullfile(out, 'manifest_1207.mat');
 if isfile(mf), M = load(mf).M; else, M = struct('x',{},'name',{},'cls',{}); end
 cand = [];

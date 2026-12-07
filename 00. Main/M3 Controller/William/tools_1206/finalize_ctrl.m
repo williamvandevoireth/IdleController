@@ -21,7 +21,7 @@ arguments
     opt.outdir (1,1) string = ""
     opt.dryrun (1,1) logical = false
 end
-if opt.outdir == "", opt.outdir = fullfile(E.here, 'Controllers_1206'); end
+if opt.outdir == "", opt.outdir = fullfile(E.here, '..', 'controllers', 'Controllers_1206'); end
 A = [];
 for f = files, B = load(f).A;  if isempty(A), A = B; else, A = [A, B]; end, end %#ok<AGROW>
 A = A([A.viol] == 0 & isfinite([A.score]) & [A.th] >= 1 & [A.th] <= 10 & [A.ig] >= 100 & [A.ig] <= 1000);

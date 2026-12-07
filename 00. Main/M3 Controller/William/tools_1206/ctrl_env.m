@@ -8,7 +8,7 @@ function E = ctrl_env()
 %              actually loads, so they stay right whichever base file it uses:
 %              since Jeremie's commit 30ccf47 (06.12, 19:21) that is Jeremie/LinModels_bench_jeremie.mat (Theta 0.1848,
 %              Vm 7.51e-3), before it was M3 Controller/LinModels_bench.mat (Theta 0.1171, Vm 5.783e-3).
-here = fileparts(mfilename('fullpath')); m3 = fileparts(here); base = fileparts(m3);
+here = fileparts(mfilename('fullpath')); m3 = fileparts(fileparts(here)); base = fileparts(m3);
 pd = fullfile(base, {'M1 Model','M2 Identification','M3 Controller','M4 Competition'});
 pd = [pd, fullfile(pd,'functions'), fullfile(pd,'models'), fullfile(pd,'_Models'), fullfile(pd,'_Testing')];
 addpath(strjoin(pd(isfolder(pd)), pathsep), fullfile(m3,'Jeremie'), here);

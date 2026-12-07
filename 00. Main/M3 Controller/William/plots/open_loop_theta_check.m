@@ -8,12 +8,12 @@
 % Read-only: does not change any file or model.
 
 here = fileparts(mfilename('fullpath'));
-base = fileparts(fileparts(here));                                  % .../00. Main  (here = .../00. Main/M3 Controller/William)
+base = fileparts(fileparts(fileparts(here)));                                  % .../00. Main  (here = .../00. Main/M3 Controller/William)
 pd = fullfile(base, {'M1 Model','M2 Identification','M3 Controller','M4 Competition'});
 pd = [pd, fullfile(pd,'functions'), fullfile(pd,'models'), fullfile(pd,'_Models'), fullfile(pd,'_Testing')];
 addpath(strjoin(pd(isfolder(pd)), pathsep));
 main;
-base = fileparts(fileparts(fileparts(mfilename('fullpath'))));        % recompute after main cleared the workspace
+base = fileparts(fileparts(fileparts(fileparts(mfilename('fullpath')))));       % recompute after main cleared the workspace
 m2   = fullfile(base, 'M2 Identification');
 c    = constants;  sc0 = simcfg;
 IDold = load(fullfile(m2, 'ident_fit_bench_before3011.mat')).ident;

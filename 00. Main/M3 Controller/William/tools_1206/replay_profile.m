@@ -19,7 +19,7 @@ arguments
 end
 persistent base
 if isempty(base)
-    m3 = fileparts(fileparts(mfilename('fullpath')));
+    m3 = fileparts(fileparts(fileparts(mfilename('fullpath'))));
     base.m = getMain();
     base.S = load(fullfile(m3, 'Jeremie', 'LinModels_bench_jeremie.mat'));
     base.me = load(fullfile(m3, 'TestBench_3011', 'results3011', 'ctrltest_0013.mat')).meas;     % structure template (ambient signals)
@@ -47,7 +47,7 @@ cst = m.constants;   cst.k_zeta = cst.k_zeta*opt.kz;
 V = struct('data',data, 'init',init, 'ident',idn, 'constants',cst, 'limits',m.limits, 'simcfg',simcfg, ...
            'ISCS_Ad',c.ISCS_Ad, 'ISCS_Bd',c.ISCS_Bd, 'ISCS_Cd',c.ISCS_Cd, 'ISCS_Dd',c.ISCS_Dd, 'ISCS_Tu',c.ISCS_Tu, 'ISCS_Ty',c.ISCS_Ty, ...
            'Ts',1e-3, 'T_end',P.T, 'ref_ts',timeseries(P.wref,t), 'noise_ts',timeseries(noise,t), 'du_min',-50, ...
-           'ign_noise_ts',timeseries(ign_noise,t), 'xd_meas',0, 'xd_thr',0, 'tau_thr',0, 'xd_ign',0, 'nrev_ign',opt.nrev);
+           'ign_noise_ts',timeseries(ign_noise,t), 'xd_meas',0, 'xd_thr',0, 'tau_thr',0, 'xd_ign',0, 'nrev_ign',opt.nrev, 'ign_dyn',1, 'ign_tlp',2);
 fn = fieldnames(V);   for i = 1:numel(fn), assignin('base', fn{i}, V.(fn{i})); end
 out = sim(char(opt.model));
 ts = out.omega_out.Time;   ws = out.omega_out.Data(:);

@@ -11,9 +11,9 @@
 % Model everywhere = Jeremie's calibrated model (Theta 0.1848, k_zeta x1.6, +1 ignition revolution, bench speed sensor, 1-sample delay;
 % simulation with combustion scatter 3 degCA, seed 1). Values recomputed from the controller files. About 2 minutes.
 
-here = fileparts(mfilename('fullpath'));  addpath(here);
+here = fileparts(mfilename('fullpath'));  addpath(here, fullfile(here,'..','tools_1206'));
 E = ctrl_env();  bdclose('all');
-here = fileparts(which('plot_final_1206'));  out = fullfile(here, 'Controllers_1206');  fig = fullfile(out, 'figures');
+here = fileparts(which('plot_final_1206'));  out = fullfile(here, '..', 'controllers', 'Controllers_1206');  fig = fullfile(out, 'figures');
 if ~isfolder(fig), mkdir(fig); end
 d = dir(fullfile(out, 'c*.mat'));  [~, o] = sort({d.name});  d = d(o);  n = numel(d);
 OV = readtable(fullfile(out, 'overview_1206.csv'), 'TextType', 'string');

@@ -6,13 +6,13 @@
 % Run time: a few seconds. Does not modify any model or controller file.
 
 here = fileparts(mfilename('fullpath'));                 % .../M3 Controller/William
-m3   = fileparts(here);                                  % .../M3 Controller
+m3 = fileparts(fileparts(here));                                  % .../M3 Controller
 base = fileparts(m3);                                    % .../00. Main
 pd = fullfile(base, {'M1 Model','M2 Identification','M3 Controller','M4 Competition'});
 pd = [pd, fullfile(pd,'functions'), fullfile(pd,'models'), fullfile(pd,'_Models'), fullfile(pd,'_Testing')];
 addpath(strjoin(pd(isfolder(pd)), pathsep));
 main                                                     % loads constants; it CLEARS the workspace, so everything below is set after it
-here = fileparts(mfilename('fullpath'));  m3 = fileparts(here);
+here = fileparts(mfilename('fullpath'));  m3 = fileparts(fileparts(here));
 
 %% ---- settings ----
 ctrlFile = fullfile(m3, 'Best candidates', 'controller1_Leon_Jeremie.mat');
