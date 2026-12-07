@@ -36,6 +36,8 @@ arguments
                                            % (Bench_ISCS_Jeremie only; same random sequence for every run and configuration)
     opt.ctrl  (1,1) string = ""            % controller file to fly on every run instead of the one flashed on 30.11
     opt.seed  (1,1) double = 1             % random seed of the combustion scatter (sigma_ign)
+    opt.ign_dyn (1,1) double = 1           % hybrid ignition gain on fast changes (Bench_ISCS_Jeremie only; use with kz_scale=1)
+    opt.ign_tlp (1,1) double = 2           % s, time constant separating 'static' from 'fast' for ign_dyn
     opt.quiet (1,1) logical = false
 end
 here = fileparts(mfilename('fullpath'));   m3 = fileparts(here);   main0 = fileparts(m3);
@@ -94,7 +96,7 @@ for ir = 1:numel(opt.runs)
     V = struct('data',data, 'init',init, 'ident',idn, 'constants',cst, 'limits',m.limits, 'simcfg',simcfg, ...
                'ISCS_Ad',c.ISCS_Ad, 'ISCS_Bd',c.ISCS_Bd, 'ISCS_Cd',c.ISCS_Cd, 'ISCS_Dd',c.ISCS_Dd, 'ISCS_Tu',c.ISCS_Tu, 'ISCS_Ty',c.ISCS_Ty, ...
                'Ts',1e-3, 'T_end',T_end, 'ref_ts',timeseries(wref,t), 'noise_ts',timeseries(noise,t), 'du_min',opt.du_min, ...
-               'ign_noise_ts',timeseries(ign_noise,t), 'xd_meas',round(opt.xd_meas), 'xd_thr',round(opt.xd_thr), 'tau_thr',opt.tau_thr, 'xd_ign',round(opt.xd_ign), 'nrev_ign',opt.nrev_ign);
+               'ign_noise_ts',timeseries(ign_noise,t), 'xd_meas',round(opt.xd_meas), 'xd_thr',round(opt.xd_thr), 'tau_thr',opt.tau_thr, 'xd_ign',round(opt.xd_ign), 'nrev_ign',opt.nrev_ign, 'ign_dyn',opt.ign_dyn, 'ign_tlp',opt.ign_tlp);
     fn = fieldnames(V);   for i = 1:numel(fn), assignin('base', fn{i}, V.(fn{i})); end
     out = sim(char(opt.model));
 
@@ -135,6 +137,8 @@ for ir = 1:numel(opt.runs)
         legend('reference','measured','simulated','P_l measured','P_l simulated','Location','best');
         subplot(3,1,2);  plot(t, r.ua_meas, 'b', ts, uas, 'r');  grid on;  ylabel('u_\alpha [%]');
         subplot(3,1,3);  plot(t, r.du_meas, 'b', ts, dus, 'r');  grid on;  ylabel('\Delta u_\zeta [degCA]');  xlabel('t [s]');
+        ctag = "";  if strlength(opt.ctrl) > 0, [~, ctag] = fileparts(opt.ctrl); ctag = "_" + ctag; end
+        save_fig_temp(gcf, sprintf('replay_%04d%s_kz%g_dyn%g', run, ctag, opt.kz_scale, opt.ign_dyn));
     end
 end
 if nargout == 0, clear R, end

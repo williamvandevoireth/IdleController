@@ -43,6 +43,7 @@ for f = 1:numel(files)
         subplot(2,1,1);  plot(t, w);   subplot(2,1,2);  plot(t, pm);   leg(end+1) = sprintf('Vm x%g, Theta x%g', vm, th); %#ok<AGROW>
     end
     subplot(2,1,1);  legend(leg, 'Location', 'best');
+    save_fig_temp(gcf, ['validate_early_' files{f}]);
 end
 disp(T);
 fprintf('RMSE_*_fast: error on the part of the signal faster than ~1 s (where the manifold volume acts). Lower is better.\n');

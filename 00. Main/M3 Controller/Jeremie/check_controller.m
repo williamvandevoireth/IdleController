@@ -90,6 +90,8 @@ for f = files
                 subplot(2,2,1);  loglog(w, abs(L));  hold on;  subplot(2,2,3);  semilogx(w, rad2deg(unwrap(angle(L))));  hold on;
                 leg(end+1) = sprintf('%.0f rad/s', Lm.omega_e_nom); %#ok<AGROW>
                 if abs(ws - 105) < 1
+                    subplot(2,2,1);  loglog(w, abs(La), 'b:', w, abs(Lz), 'r:', 'LineWidth', 1.2);
+                    leg(end+1:end+2) = ["throttle loop alone, 105 rad/s", "ignition loop alone, 105 rad/s"];
                     subplot(2,2,2);  plot(real(L), imag(L), 'b');  hold on;  th = linspace(0, 2*pi, 200);
                     plot(-1 + 0.5*cos(th), 0.5*sin(th), 'r--', -1, 0, 'r+');  axis equal;  grid on;
                     xlim([-4 2]);  ylim([-3 3]);  title('Nyquist, 105 rad/s, no load (red: |1+L| = 0.5)');
@@ -105,6 +107,7 @@ for f = files
         loglog(w, ga, 'b', w, gz, 'r');  grid on;  xlabel('\omega [rad/s]');
         ylabel('|C|  [% or degCA per rad/s]');  legend('e \rightarrow u_\alpha (throttle, %)', 'e \rightarrow \Delta u_\zeta (ignition, degCA)', 'Location', 'best');
         title('controller channels (physical units)');
+        save_fig_temp(gcf, sprintf('check_%s', nm));
     end
 end
 % ---- model-free test: loop gain with the plant response MEASURED on the bench (30.11) ----------------------------------

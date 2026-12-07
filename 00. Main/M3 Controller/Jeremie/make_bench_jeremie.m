@@ -7,6 +7,10 @@
 %               revolutions, the length (in samples) recomputed every sample from the engine speed (default 0 + 0)
 %   ign_noise   added to the ignition after ign_delay: combustion-to-combustion torque scatter expressed as an equivalent
 %               ignition variation [degCA], from the workspace timeseries ign_noise_ts (replay_bench builds it from sigma_ign)
+%   ign_hyb     (06.12 evening) hybrid ignition gain, just before the plant: y = lp(u) + ign_dyn*(u - lp(u)), lp = first-order
+%               low-pass with time constant ign_tlp [s]; with k_zeta x1 in the plant this gives the static efficiency of the
+%               static means of 30.11 and an ignition gain x ign_dyn on fast changes (the oscillations). ign_dyn = 1: no effect.
+%               Output limited to [-90, 0] degCA (the efficiency curve of the plant is symmetric about 0).
 % Run once (and again only if Bench_ISCS changes). Does not modify Bench_ISCS.
 here = fileparts(mfilename('fullpath'));   main0 = fileparts(fileparts(here));
 src  = fullfile(main0, 'M4 Competition', 'models', 'Bench_ISCS.slx');
@@ -57,7 +61,14 @@ add_block('simulink/Math Operations/Sum', [mdl '/ign_sum'], 'Inputs', '++', 'Pos
 add_line(mdl, 'split/2', 'ign_delay/1', 'autorouting', 'on');
 add_line(mdl, 'ign_delay/1', 'ign_sum/1', 'autorouting', 'on');
 add_line(mdl, 'ign_noise/1', 'ign_sum/2', 'autorouting', 'on');
-add_line(mdl, 'ign_sum/1', 'Plant/2', 'autorouting', 'on');
+add_block('simulink/Discrete/Discrete State-Space', [mdl '/ign_hyb'], 'A', 'exp(-Ts/ign_tlp)', ...
+          'B', '1-exp(-Ts/ign_tlp)', 'C', '1-ign_dyn', 'D', 'ign_dyn', 'InitialCondition', 'ISCS_Tu(2,2)', ...
+          'SampleTime', 'Ts', 'Position', [940 290 1000 330]);
+add_block('simulink/Discontinuities/Saturation', [mdl '/ign_hyb_sat'], 'UpperLimit', '0', 'LowerLimit', '-90', ...
+          'Position', [1020 290 1060 330]);
+add_line(mdl, 'ign_sum/1', 'ign_hyb/1', 'autorouting', 'on');
+add_line(mdl, 'ign_hyb/1', 'ign_hyb_sat/1', 'autorouting', 'on');
+add_line(mdl, 'ign_hyb_sat/1', 'Plant/2', 'autorouting', 'on');
 
 save_system(mdl);   close_system(mdl);
 fprintf('written %s\n', dst);
