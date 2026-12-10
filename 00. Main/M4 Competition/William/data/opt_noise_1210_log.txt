@@ -1,0 +1,21 @@
+training score: controller1 183.1, controller2 1952.7
+    19 s  eval 30  gate 16  new best f 2150.0  mu 0.32  DM 118 ms  du -44.4  w 93
+    22 s  eval 35  gate 18  new best f 1056.6  mu 0.35  DM 106 ms  du -32.9  w 110
+    39 s  eval 60  gate 31  new best f 996.5  mu 0.46  DM 114 ms  du -34.7  w 113
+    49 s  eval 71  gate 41  new best f 981.0  mu 0.49  DM 115 ms  du -34.6  w 112
+    61 s  eval 84  gate 53  new best f 928.5  mu 0.36  DM 119 ms  du -33.4  w 110
+   115 s  eval 141  gate 106  new best f 845.9  mu 0.46  DM 103 ms  du -33.7  w 126
+   124 s  eval 146  gate 111  new best f 702.5  mu 0.49  DM 100 ms  du -31.6  w 126
+   159 s  eval 180  gate 139  new best f 700.5  mu 0.54  DM 100 ms  du -32.8  w 129
+search done: 2544 designs, 2268 gated, 21 accepted
+
+UNSEEN: 12 profiles x 5 variants
+name               train   meanJ    medJ  stall   minw     mu   DM ms
+controller1        183.1   173.8   173.2      0   66.0   0.21     130
+controller2 (D)   1952.7   319.7   322.1      6   20.0   0.21      45
+cand1              700.5   827.4   809.5      0   83.2   0.54     100
+cand2              702.5   858.2   843.3      0   86.0   0.49     100
+cand3              714.5   821.3   809.2      0   84.6   0.53     100
+cand4              749.5   836.0   824.2      0   89.6   0.53     100
+cand5              749.9   922.2   908.5      0   83.7   0.35     106
+best candidate cand3 saved to alternatives/opt1210_best.mat
