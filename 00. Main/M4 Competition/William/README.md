@@ -1,13 +1,31 @@
-# Competition, Friday 2026-12-11 (William's folder)
+# Competition, Friday 2026-12-11 (William's folder): final state
 
-**Hand-in:** zip `submit/controller1.mat` + `submit/controller2.mat`, mail to jwuethrich@ethz.ch from the ETH address
-**by Fri 11.12. 08:00** (Class 12, slide 6). Late files are not evaluated. Competition 12:15.
-The signed declaration of originality is due at the latest just before the competition (slide 5).
+## 0. Result (competition 11.12, team = group B)
+Submitted: `submit/controller1.mat` (new LQGI design, simulation only) and `submit/controller2.mat` (= D, c21, bench run 0073).
+Copies in `../Best candidates/`.
 
-| File | What | Bench tested | Role |
-|---|---|:--:|---|
-| `controller1.mat` | new LQGI design tuned with noise, du_nom -27.7 | **no** | try to win |
-| `controller2.mat` | = D (c21, "controller 4"), run 0073 | yes, J 295, min 73 rad/s | safe one (William's choice 07.12) |
+| | controller1 | controller2 (D) |
+|---|---:|---:|
+| **competition cost J (official)** | **279.6** | **275.8** |
+| our prediction (calibrated model + noise, 07.12 profile) | 185 | 345 |
+| bench 07.12 (own J from the recording) | not run | 295 |
+
+**Rank 14 of 14** (best of the two counts: 275.8). Winner group A 117.9; ranks 2-9 between 120 and 145.
+Everything is on the TAs' sheet; we have no recording of the competition run, so the split tracking / throttle is unknown.
+
+What this says (the first two points are measured, the rest is inferred and not checked):
+- **D did what the bench said** (275.8 vs 295 on 07.12). The cost scale of our own J matches the official one.
+- **controller1 was 51 % worse than our model predicted** (279.6 vs 185). It is the only file that never ran on the engine.
+  The model was calibrated on five low-gain controllers; controller1 has much higher gains above 10 rad/s
+  (ignition |C| +13 dB at 20-50 rad/s, see `figures/freq_1210/`), a region the calibration data never excited.
+  Most likely its throttle movement and/or ignition jitter on the real noise cost far more than simulated.
+- **Both our files were far from the field (about 2x the winners).** Our designs all carry a large ignition reserve
+  (du_nom -28 / -35 degCA), and the cost multiplies the tracking term by k_max = (1/(1-k_zeta*du_nom^2))^2.5:
+  1.64 at -27.7, 2.32 at -35, but only 1.06 at -10 and 1.28 at -20 (manual p. 39). Groups with a small reserve start with a
+  much smaller multiplier. Together with the slow throttle loop of D this probably explains most of the gap (inferred).
+- Lessons: (1) a controller that has not run on the bench should not be trusted to within 50 % from a model calibrated on
+  other controllers; (2) the ignition reserve is the biggest single lever on J; (3) the 06.12 rule set (wc < 4, mu >= 0.5
+  everywhere) pushed us to slow designs that the other groups evidently did not need.
 
 ## 1. Bench session 07.12 (runs 0070-0074 = A-E)
 Assignment verified: each controller reproduces its logged ignition within 0.01 degCA. No stall in any run.
@@ -57,16 +75,28 @@ Simulated J is 8-22 % above the engine's. E's ripple is still underestimated (0.
 - **D as safe file:** it ran the full profile and the TA called it the most robust. The simulation disagrees: it stalls D in stress
   variants more often than C, and C had the lower bench J. Alternative: `alternatives/C_c16W_bench_run0072.mat`.
 
-## 5. Plan until Friday
-1. **Mon/Tue:** send `controller1.mat` to the TAs (zipped) and ask for their simulation and a free bench slot (Tue 08.12 has slots).
-   This is the only independent check available.
-2. When the official costs arrive, compare with the table in section 1. If the ranking differs, rerun before deciding.
-3. **If the bench shows oscillation or a stall, or you get no check and do not want the risk:** submit C as controller1 and keep
-   D as controller2. Both ran on the engine.
-4. **Thu evening:** zip, send, and sign the declaration.
-Bonus: it needs a working controller on the bench (slide 5); C to E ran the full profile.
+## 5. Last checks on 10.12 (before the hand-in)
+- `plot_engine_vs_noise_0712.m`: engine vs calibrated model + noise, A-E, with the difference. Mean difference ~0, RMS 2.7-3.3 rad/s
+  (mostly two independent noise realisations), model oscillates more at 84 rad/s with load.
+- `opt_noise_1210.m`: 40 min search (2544 designs) on model + noise with gate min|1+L| >= 0.3 and delay margin >= 100 ms.
+  Best: unseen J ~820, 0 stalls, mu 0.53 -> **far worse than controller1 (174)**; nothing replaced. Result `data/opt_noise_1210.mat`,
+  candidate `alternatives/opt1210_best.mat`.
+- `plot_controller1.m`: controller1 vs C and D on the 07.12 profile and 4 unseen profiles. Frequency analysis in `figures/freq_1210/`:
+  controller1 mu 0.58-0.67 without load, 0.21-0.47 with load, delay margin >= 130 ms, crossover up to 8.4 rad/s.
+  C is linearly unstable at 70 rad/s + 1200 W; D is stable everywhere but has 45 ms delay margin.
+- Load step at constant speed (`figures/loadstep_70_80_90.png`): with an instant 1150 W step all three stall at 70-80 rad/s;
+  controller1 survives from 90 rad/s, C and D from about 100.
+
+## 6. Live test on the calibrated bench model
+`run_live_bench.m` -> `live_bench.m`: same window as `M3 Controller/_Testing/run_live.m`, but the plant is `tools/bench_step.m`
+(simcl step by step: identical output without noise, checked), per-revolution noise, ignition -50..0, and a **load model fitted on
+24 recorded switch-on events** (`data/load_events.mat`): 0.08 s dead time, then >= 100 rad/s ~1160 W with tau 0.11 s, at ~77 rad/s
+~960 W with tau ~1 s. Replaying the 07.12 runs with this load model: lowest speed within 0.8-3.7 rad/s of the engine (recorded P_l:
+0.8-5.7), J within 16 %. Below 75 rad/s there is no load data (held constant, assumption). The old window (ParID model, instant
+1200 W, ignition limit -30) needs about 110 rad/s to survive a load step; the new one about 85, like the engine on 07.12.
 
 ## Files
-`make_results.m` reproduces section 1, the sim check and the figures · `tools/` simulator, cost, scoring ·
-`data/calibration.mat` · `submit/` · `alternatives/` · `figures/`.
-The search itself was run interactively and is not saved as a script; the chosen matrices are the result.
+`make_results.m` reproduces section 1 · `compare_model_engine_0712.m`, `plot_bench_0712.m`, `plot_engine_vs_noise_0712.m`,
+`plot_controller1.m`, `opt_noise_1210.m` · `run_live_bench.m` / `live_bench.m` · `tools/` simulator (`simcl`, `bench_step`),
+cost, scoring, noise · `data/` calibration, load events, search results · `submit/` the two handed-in files ·
+`alternatives/` other candidates (C, opt1210_best, ...) · `figures/`.
